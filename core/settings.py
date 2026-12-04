@@ -12,6 +12,11 @@ RUNNING_TESTS = any(arg == 'test' for arg in sys.argv)
 
 ENVIRONMENT = config('ENVIRONMENT', default='development')
 IS_PRODUCTION = ENVIRONMENT.lower() in {'production', 'prod'}
+IS_VERCEL = config('VERCEL', default=False, cast=bool)
+VERCEL_HOST = config('VERCEL_URL', default='') if IS_VERCEL else ''
+VERCEL_PRODUCTION_HOST = ''
+if IS_VERCEL and config('VERCEL_ENV', default='') == 'production':
+    VERCEL_PRODUCTION_HOST = config('VERCEL_PROJECT_PRODUCTION_URL', default='')
 
 SECRET_KEY = config('SECRET_KEY', default='')
 if not SECRET_KEY:
@@ -22,7 +27,8 @@ elif IS_PRODUCTION and SECRET_KEY == 'dev-secret-key-change-me':
     raise ImproperlyConfigured('Production cannot use the development SECRET_KEY fallback.')
 
 DEBUG = config('DEBUG', default=not IS_PRODUCTION, cast=bool)
-ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='127.0.0.1,localhost', cast=Csv())
+default_hosts = ','.join(dict.fromkeys(filter(None, (VERCEL_HOST, VERCEL_PRODUCTION_HOST))))
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', default=default_hosts or '127.0.0.1,localhost', cast=Csv())
 if IS_PRODUCTION and not DEBUG:
     local_only_hosts = {'127.0.0.1', 'localhost', ''}
     if not ALLOWED_HOSTS or set(ALLOWED_HOSTS).issubset(local_only_hosts):
@@ -85,6 +91,7 @@ TEMPLATES = [
 WSGI_APPLICATION = 'core.wsgi.application'
 
 DB_ENGINE = config('DB_ENGINE', default='sqlite')
+DATABASE_URL = config('DATABASE_URL', default='')
 USE_SQLITE_FOR_TESTS = config('USE_SQLITE_FOR_TESTS', default=True, cast=bool)
 
 # Tests should be isolated from the developer/production database.
@@ -101,6 +108,12 @@ if RUNNING_TESTS and USE_SQLITE_FOR_TESTS:
             'NAME': ':memory:',
         }
     }
+elif DATABASE_URL:
+    import dj_database_url
+
+    DATABASES = {'default': dj_database_url.parse(DATABASE_URL, conn_max_age=0, ssl_require=True)}
+elif IS_VERCEL and IS_PRODUCTION:
+    raise ImproperlyConfigured('DATABASE_URL must be set for production on Vercel.')
 elif DB_ENGINE == 'mysql':
     DATABASES = {
         'default': {
@@ -140,12 +153,17 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+# The Vercel function ships Django's static sources alongside its templates.
+WHITENOISE_USE_FINDERS = IS_VERCEL
+STATICFILES_BACKEND = 'django.contrib.staticfiles.storage.StaticFilesStorage'
+if IS_PRODUCTION and not IS_VERCEL:
+    STATICFILES_BACKEND = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 STORAGES = {
     'default': {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
     },
     'staticfiles': {
-        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage' if IS_PRODUCTION else 'django.contrib.staticfiles.storage.StaticFilesStorage',
+        'BACKEND': STATICFILES_BACKEND,
     },
 }
 MEDIA_URL = '/media/'
@@ -245,7 +263,6 @@ CSRF_TRUSTED_ORIGINS = [origin for origin in config('CSRF_TRUSTED_ORIGINS', defa
 
 # Logging / observability
 LOG_DIR = BASE_DIR / 'logs'
-LOG_DIR.mkdir(exist_ok=True)
 LOG_LEVEL = config('LOG_LEVEL', default='INFO')
 LOG_ALL_REQUESTS = config('LOG_ALL_REQUESTS', default=False, cast=bool)
 
@@ -267,41 +284,39 @@ LOGGING = {
             'class': 'logging.StreamHandler',
             'formatter': 'simple',
         },
-        'app_file': {
-            'class': 'logging.handlers.RotatingFileHandler',
-            'filename': LOG_DIR / 'mygym.log',
-            'maxBytes': 1024 * 1024 * 5,
-            'backupCount': 5,
-            'formatter': 'verbose',
-        },
-        'email_file': {
-            'class': 'logging.handlers.RotatingFileHandler',
-            'filename': LOG_DIR / 'emails.log',
-            'maxBytes': 1024 * 1024 * 5,
-            'backupCount': 5,
-            'formatter': 'verbose',
-        },
     },
     'loggers': {
         'django': {
-            'handlers': ['console', 'app_file'],
+            'handlers': ['console'],
             'level': LOG_LEVEL,
             'propagate': True,
         },
         'mygym.events': {
-            'handlers': ['console', 'app_file'],
+            'handlers': ['console'],
             'level': LOG_LEVEL,
             'propagate': False,
         },
         'mygym.requests': {
-            'handlers': ['console', 'app_file'],
+            'handlers': ['console'],
             'level': LOG_LEVEL,
             'propagate': False,
         },
         'mygym.emails': {
-            'handlers': ['console', 'email_file'],
+            'handlers': ['console'],
             'level': LOG_LEVEL,
             'propagate': False,
         },
     },
 }
+if not IS_VERCEL:
+    LOG_DIR.mkdir(exist_ok=True)
+    for handler_name, filename in [('app_file', 'mygym.log'), ('email_file', 'emails.log')]:
+        LOGGING['handlers'][handler_name] = {
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': LOG_DIR / filename,
+            'maxBytes': 1024 * 1024 * 5,
+            'backupCount': 5,
+            'formatter': 'verbose',
+        }
+    for logger_name, logger in LOGGING['loggers'].items():
+        logger['handlers'].append('email_file' if logger_name == 'mygym.emails' else 'app_file')

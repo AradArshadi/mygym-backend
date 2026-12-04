@@ -1,43 +1,122 @@
-{% extends 'base.html' %}
-{% block title %}Join · myGym{% endblock %}
-{% block content %}
-<section class="auth-shell premium-auth py-5">
-  <div class="container">
-    <div class="row align-items-center justify-content-center g-4 min-vh-75">
-      <div class="col-lg-5">
-        <div class="auth-art auth-art-dark d-none d-lg-block">
-          <span class="pill-label light">Join myGym</span>
-          <h1>Your fitness marketplace account.</h1>
-          <p>Create a customer account to explore gyms, or an owner account to submit listings for approval.</p>
-          <div class="auth-mini-grid mt-4">
-            <span>✓ No public admin signup</span>
-            <span>✓ Owner approval flow</span>
-            <span>✓ Secure role control</span>
-          </div>
-        </div>
-      </div>
-      <div class="col-md-9 col-lg-6">
-        <div class="glass-light auth-card auth-card-premium p-4 p-md-5">
-          <p class="section-kicker">Start free</p>
-          <h1 class="fw-black mb-2">Create account</h1>
-          <p class="text-muted mb-4">Admins are created only from the Control Deck by a trusted admin.</p>
-          <form method="post" class="vstack gap-3 auth-form clean-auth-form">
-            {% csrf_token %}
-            {% if form.non_field_errors %}<div class="alert alert-danger rounded-4">{{ form.non_field_errors }}</div>{% endif %}
-            {% for field in form %}
-              <div>
-                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
-                {{ field }}
-                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-                {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Create account · myGym</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
+  <script>
+    (() => {
+      let theme = 'system';
+      try { theme = localStorage.getItem('mygym-theme') || 'system'; } catch {}
+      const resolved = ['light', 'dark', 'midnight'].includes(theme) ? theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = resolved;
+      document.documentElement.style.colorScheme = resolved === 'light' ? 'light' : 'dark';
+    })();
+  </script>
+  <style>
+    :root { --bg: #f5f3ee; --surface: #fffefa; --surface-strong: #ece9e1; --text: #282820; --muted: #646358; --line: #28282024; --accent: #805600; --on-accent: #fff; --danger: #b33342; }
+    html[data-theme=dark] { --bg: #181712; --surface: #22211c; --surface-strong: #2b2922; --text: #f3efe4; --muted: #b9b3a4; --line: #f3efe41c; --accent: #edc878; --on-accent: #241c0c; --danger: #ffb5a9; }
+    html[data-theme=midnight] { --bg: #0e1725; --surface: #162236; --surface-strong: #213149; --text: #edf4ff; --muted: #aabbd2; --line: #edf4ff20; --accent: #96c9ff; --on-accent: #0d223b; --danger: #ffb0ba; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.6 Inter, system-ui, sans-serif; }
+    a { color: var(--accent); text-underline-offset: 4px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    .signup-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: max(18px, env(safe-area-inset-top)) clamp(20px, 5vw, 72px) 18px; border-bottom: 1px solid var(--line); background: var(--surface); }
+    .brand { color: var(--text); text-decoration: none; font: 600 27px Oswald, sans-serif; letter-spacing: -.07em; }
+    .brand span { color: var(--accent); }
+    .signup-header > a:last-child { color: var(--muted); font-size: 12px; text-decoration: none; }
+    .signup-header > a:last-child span { color: var(--accent); margin-left: 8px; }
+    .signup-layout { display: grid; grid-template-columns: .9fr 1.1fr; max-width: 1060px; margin: 48px auto; padding: 0 24px; gap: 56px; align-items: stretch; }
+    .signup-story { overflow: hidden; border-radius: 28px; padding: 42px 34px; display: flex; flex-direction: column; background: #22211c; color: #f3efe4; }
+    .eyebrow { color: var(--accent); font: 500 11px Oswald, sans-serif; letter-spacing: .15em; text-transform: uppercase; }
+    .signup-story .eyebrow { color: #edc878; }
+    .signup-story h2 { font: 500 clamp(42px, 5vw, 66px)/1.08 Oswald, sans-serif; letter-spacing: -.025em; margin: 28px 0 22px; max-width: 300px; }
+    .signup-story h2 span { color: #edc878; }
+    .signup-story p { color: #b9b3a4; max-width: 290px; margin: 0; line-height: 1.8; }
+    .story-path { flex: 1; min-height: 130px; margin: 34px 0; border-top: 1px solid #edc87830; border-bottom: 1px solid #edc87830; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .story-path span { font: 500 36px Oswald, sans-serif; color: #edc878; }
+    .story-path small { display: block; font: 11px Inter, sans-serif; color: #b9b3a4; margin-top: 6px; }
+    .signup-story footer { color: #b9b3a4; font-size: 11px; letter-spacing: .06em; }
+    .signup-panel { padding: 12px 0; min-width: 0; }
+    h1 { font: 500 clamp(32px, 4vw, 42px)/1.2 Oswald, sans-serif; margin: 9px 0 12px; letter-spacing: -.025em; }
+    .signup-intro { color: var(--muted); margin: 0 0 28px; }
+    form { display: grid; gap: 19px; }
+    .field-label, legend { display: block; font-size: 12px; font-weight: 600; margin-bottom: 8px; padding: 0; }
+    input:not([type=radio]):not([type=hidden]) { width: 100%; min-height: 50px; border: 1px solid var(--line); border-radius: 13px; padding: 12px 15px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
+    input[aria-invalid=true] { border-color: var(--danger); }
+    .field-help { color: var(--muted); font-size: 11px; line-height: 1.7; margin-top: 7px; }
+    .field-help ul { margin: 0; padding-left: 17px; }
+    .field-error, .form-errors { color: var(--danger); font-size: 12px; margin-top: 7px; }
+    .form-errors { padding: 12px 15px; border: 1px solid var(--danger); border-radius: 13px; }
+    .form-errors ul { margin: 0; padding-left: 17px; }
+    fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+    .role-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .role-option { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; cursor: pointer; padding: 14px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
+    .role-option:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+    .role-option strong { font-size: 13px; font-weight: 600; }
+    .role-option small { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+    .role-option input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+    .signup-submit { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); padding: 14px 22px; font: 600 14px Inter, sans-serif; cursor: pointer; margin-top: 5px; }
+    .signup-submit span { font-size: 22px; line-height: 1; }
+    .signin-link { text-align: center; color: var(--muted); font-size: 12px; margin: 23px 0 0; }
+    .signin-link a { font-weight: 600; }
+    @media (max-width: 767px) {
+      .signup-layout { display: block; max-width: 520px; margin: 0 auto; padding: 28px 20px max(32px, env(safe-area-inset-bottom)); }
+      .signup-story { display: none; }
+      .signup-panel { padding: 0; }
+      .signup-intro { margin-bottom: 24px; }
+      .signup-header { padding-inline: 20px; }
+      .role-option { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="signup-header">
+    <a class="brand" href="/" aria-label="myGym home">my<span>Gym</span></a>
+    <a href="{{ explore_url }}">Back to explore <span aria-hidden="true">↗</span></a>
+  </header>
+  <main class="signup-layout">
+    <aside class="signup-story" aria-label="Your myGym journey">
+      <span class="eyebrow">Make room for movement</span>
+      <h2>Your next chapter.<br><span>A stronger you.</span></h2>
+      <p>Find a space that feels right. Build a routine that sticks. Keep your progress close.</p>
+      <div class="story-path" aria-hidden="true"><span>01<small>Find your fit</small></span><span>02<small>Show up</small></span><span>03<small>Keep moving</small></span></div>
+      <footer>YOUR GYMS. YOUR ROUTINE. YOUR MYGYM.</footer>
+    </aside>
+    <section class="signup-panel" aria-labelledby="signup-title">
+      <span class="eyebrow">Start your routine</span>
+      <h1 id="signup-title">Find your place. Join myGym.</h1>
+      <p class="signup-intro">Discover gyms, save your favorites, and make your next move.</p>
+      <form method="post">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="form-errors" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        {% for field in form %}
+          {% if field.name == 'role' %}
+            <fieldset>
+              <legend>How will you use myGym?</legend>
+              <div class="role-options">
+                <label class="role-option"><strong>Find a gym</strong><input type="radio" name="role" value="CUSTOMER" required {% if not field.value or field.value == 'CUSTOMER' %}checked{% endif %}><small>Explore, book, and train.</small></label>
+                <label class="role-option"><strong>Run a gym</strong><input type="radio" name="role" value="OWNER" required {% if field.value == 'OWNER' %}checked{% endif %}><small>List your space and grow.</small></label>
               </div>
-            {% endfor %}
-            <button class="btn btn-primary rounded-pill btn-lg w-100 mt-2">Create account</button>
-          </form>
-          <p class="text-muted mt-4 mb-0">Already have an account? <a href="{% url 'login' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">Login</a></p>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-{% endblock %}
+              {% for error in field.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+            </fieldset>
+          {% else %}
+            <div>
+              <label class="field-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<div class="field-help" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+              {% if field.errors %}<div class="field-error" role="alert">{{ field.errors }}</div>{% endif %}
+            </div>
+          {% endif %}
+        {% endfor %}
+        <button class="signup-submit" type="submit">Create account <span aria-hidden="true">↗</span></button>
+      </form>
+      <p class="signin-link">Already part of myGym? <a href="{{ login_url }}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">Sign in</a></p>
+    </section>
+  </main>
+</body>
+</html>

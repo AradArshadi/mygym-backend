@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Avg, Count, Prefetch, Q
+from django.db.models import Avg, Count, Min, Prefetch, Q
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiExample, OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -22,7 +22,7 @@ from apps.emails.services import send_app_email
 from apps.fitness.models import WorkoutLog
 from apps.fitness.services import fitness_summary, normalize_activity_days, training_activity_calendar, _aware_day_start
 from apps.gyms.forms import GymImageForm
-from apps.gyms.models import Facility, Gym, GymImage
+from apps.gyms.models import Facility, Gym, GymImage, MembershipPlan
 from apps.reviews.models import Favorite, Review
 from apps.systemlogs.models import SystemLog
 from apps.systemlogs.services import log_event
@@ -407,7 +407,11 @@ class GymListAPIView(APIView):
     @extend_schema(
         tags=['Gyms'],
         summary='Explore approved gyms with backend pagination.',
-        description='Returns approved gyms in pages. Default page size is 20, matching the Explore page reliability strategy.',
+        description=(
+            'Returns approved gyms in pages. Default page size is 20. Each result includes '
+            'one_time_visit_price, the lowest paid single-visit plan price as a decimal string, '
+            'or null when no paid single-visit plan is available.'
+        ),
         parameters=[
             OpenApiParameter('page', int, OpenApiParameter.QUERY, description='Page number, starting at 1.'),
             OpenApiParameter('page_size', int, OpenApiParameter.QUERY, description='Items per page. Max 50.'),
@@ -468,6 +472,12 @@ class GymListAPIView(APIView):
         page = paginator.get_page(page_number)
         items = list(page.object_list)
         favorite_ids = set(Favorite.objects.filter(user=request.user, gym__in=items).values_list('gym_id', flat=True)) if request.user.is_authenticated else set()
+        visit_prices = dict(
+            MembershipPlan.objects.filter(gym__in=items, is_trial=True, price__gt=0)
+            .values('gym_id')
+            .annotate(lowest_price=Min('price'))
+            .values_list('gym_id', 'lowest_price')
+        )
         for gym in items:
             gym._is_favorite = gym.id in favorite_ids
         return Response({
@@ -481,7 +491,13 @@ class GymListAPIView(APIView):
             'num_pages': paginator.num_pages,
             'has_next': page.has_next(),
             'has_previous': page.has_previous(),
-            'results': [_gym_summary(gym, request) for gym in items],
+            'results': [
+                {
+                    **_gym_summary(gym, request),
+                    'one_time_visit_price': _decimal(visit_prices[gym.id]) if gym.id in visit_prices else None,
+                }
+                for gym in items
+            ],
         })
 
 

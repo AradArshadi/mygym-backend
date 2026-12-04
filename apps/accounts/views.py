@@ -1,9 +1,12 @@
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.views import LoginView
 from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from .models import User
 from apps.emails.services import send_welcome_email
@@ -80,6 +83,9 @@ class MyGymLoginView(LoginView):
 
 
 def register(request):
+    next_url = request.GET.get('next', '')
+    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        next_url = ''
     if request.method == 'POST':
         form = RegisterForm(request.POST)
         if form.is_valid():
@@ -88,7 +94,16 @@ def register(request):
             log_event(level='INFO', category='AUTH', event='user_registered', message=f'{user.username} registered as {user.role}', actor=user, request=request, related_model='User', related_id=user.id)
             login(request, user)
             messages.success(request, 'Welcome to myGym!')
-            return redirect(request.GET.get('next') or ('owner_dashboard' if user.role == User.Role.OWNER else 'fitness_home'))
+            if settings.IS_VERCEL:
+                default_url = '/owner' if user.role == User.Role.OWNER else '/home'
+            else:
+                default_url = 'owner_dashboard' if user.role == User.Role.OWNER else 'fitness_home'
+            return redirect(next_url or default_url)
     else:
         form = RegisterForm()
-    return render(request, 'accounts/register.html', {'form': form})
+    return render(request, 'accounts/register.html', {
+        'form': form,
+        'next_url': next_url,
+        'login_url': '/login' if settings.IS_VERCEL else reverse('login'),
+        'explore_url': '/explore' if settings.IS_VERCEL else reverse('gym_list'),
+    })

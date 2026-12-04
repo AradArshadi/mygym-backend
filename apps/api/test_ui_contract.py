@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import User
 from apps.bookings.models import Booking
 from apps.fitness.models import WorkoutLog
-from apps.gyms.models import Facility, Gym
+from apps.gyms.models import Facility, Gym, MembershipPlan
 
 
 class UiContractTests(TestCase):
@@ -39,6 +39,16 @@ class UiContractTests(TestCase):
         for query in ['max_price=bad', 'max_price=NaN', 'max_price=Infinity', 'max_price=-1',
                       'min_rating=6', 'min_rating=NaN', 'facilities=not-an-id']:
             self.assertEqual(self.client.get(f'/api/v1/gyms/?{query}').status_code, 400, query)
+
+    def test_explore_lists_only_the_lowest_paid_single_visit_price(self):
+        for title, price, single_visit in [('Trial', 0, True), ('Day pass', 12, True),
+                                           ('Weekend pass', 18, True), ('Membership', 10, False)]:
+            MembershipPlan.objects.create(gym=self.first, title=title, price=price,
+                                          duration_days=1, is_trial=single_visit)
+        response = self.client.get('/api/v1/gyms/')
+        self.assertEqual(response.status_code, 200)
+        prices = {row['id']: row['one_time_visit_price'] for row in response.json()['results']}
+        self.assertEqual(prices, {self.first.id: '12.00', self.second.id: None})
 
     def test_selected_gym_scopes_owner_statistics_and_bookings(self):
         for gym in [self.first, self.second]:
