@@ -72,15 +72,30 @@ def attach_membership_qr(request, subscription):
     return subscription
 
 
+def refresh_membership_access(*, customer, subscription_id, force=False):
+    from django.db import transaction
+
+    with transaction.atomic():
+        subscription = GymSubscription.objects.select_for_update().get(pk=subscription_id, customer=customer)
+        subscription.mark_expired_if_needed()
+        if subscription.is_active:
+            subscription.refresh_qr_if_needed(force=force)
+        return subscription
+
+
 def refresh_due_membership_qrs_for_user(user):
     if not getattr(user, 'is_authenticated', False):
         return 0
 
     refreshed = 0
     for subscription in GymSubscription.objects.filter(customer=user, status=GymSubscription.Status.ACTIVE):
-        subscription.mark_expired_if_needed()
-        if subscription.status == GymSubscription.Status.ACTIVE and subscription.needs_qr_refresh:
-            subscription.refresh_qr_if_needed()
+        if subscription.end_date >= timezone.localdate() and not subscription.needs_qr_refresh:
+            continue
+        try:
+            updated = refresh_membership_access(customer=user, subscription_id=subscription.pk)
+        except GymSubscription.DoesNotExist:
+            continue
+        if subscription.current_qr_token != updated.current_qr_token:
             refreshed += 1
     return refreshed
 
@@ -254,13 +269,14 @@ def cancel_customer_booking(*, customer, booking_id=None, session_id=None,
 
 def start_gym_visit(*, customer, gym, actor, entry_method, session=None, subscription=None, request=None):
     """Create one live visit per customer and preserve an existing same-gym visit."""
-    from django.db import IntegrityError, transaction
+    from django.db import IntegrityError, connection, transaction
     from .models import GymVisit
 
     with transaction.atomic():
-        # Serialize first-entry attempts even when no active visit exists yet.
-        # Locking an empty visit queryset cannot protect that case on MySQL.
-        customer.__class__.objects.select_for_update().get(pk=customer.pk)
+        # Serialize first entry without blocking deferred FK checks from checkout.
+        customer.__class__.objects.select_for_update(
+            no_key=connection.features.has_select_for_no_key_update,
+        ).get(pk=customer.pk)
         existing = (
             GymVisit.objects.select_for_update()
             .filter(customer=customer, status=GymVisit.Status.ACTIVE)

@@ -9,6 +9,7 @@ from datetime import timedelta
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
@@ -104,8 +105,14 @@ class BookingActionAPIView(APIView):
         with transaction.atomic():
             qs = Booking.objects.select_for_update()
             if not is_admin(request.user):
-                qs = qs.filter(gym__owner=request.user)
+                qs = qs.filter(gym_id__in=Gym.objects.filter(owner=request.user).values('pk'))
             booking = get_object_or_404(qs, pk=booking_id)
+            # Refresh authorization after any wait on the booking lock.
+            actor = User.objects.filter(pk=request.user.pk, is_active=True).first()
+            if actor is None or not (actor.role == User.Role.OWNER or is_admin(actor)):
+                raise PermissionDenied('This API endpoint is restricted to gym owners and platform admins.')
+            if not is_admin(actor) and booking.gym.owner_id != actor.pk:
+                raise Http404
             if booking.status == target:
                 return Response({'ok': True, 'booking': booking_data(booking), 'changed': False})
             if booking.status in {Booking.Status.CANCELLED, Booking.Status.REJECTED}:

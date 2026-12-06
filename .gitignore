@@ -71,6 +71,7 @@ Thumbs.db
 *.gz
 *.txt
 !requirements-mysql.txt
+!requirements-dev.txt
 # =========================================================
 # Temporary files
 # =========================================================

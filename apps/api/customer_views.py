@@ -21,6 +21,7 @@ from apps.bookings.services import (
     complete_gym_visit,
     normalize_booking_datetime,
     refresh_due_membership_qrs_for_user,
+    refresh_membership_access,
 )
 from apps.emails.services import send_booking_created_to_owner, send_review_notice_to_owner, send_welcome_email
 from apps.fitness.services import fitness_summary, get_or_create_goal
@@ -417,13 +418,11 @@ class RefreshMembershipAPIView(APIView):
         if not request.user.is_authenticated:
             return Response({'detail': 'Authentication required.'}, status=status.HTTP_401_UNAUTHORIZED)
         try:
-            subscription = GymSubscription.objects.select_related('gym', 'plan').get(id=subscription_id, customer=request.user)
+            subscription = refresh_membership_access(customer=request.user, subscription_id=subscription_id, force=True)
         except GymSubscription.DoesNotExist:
             return Response({'detail': 'Membership not found.'}, status=status.HTTP_404_NOT_FOUND)
-        subscription.mark_expired_if_needed()
         if not subscription.is_active:
             return Response({'detail': 'This access pass is not active.'}, status=status.HTTP_400_BAD_REQUEST)
-        subscription.refresh_qr_if_needed(force=True)
         return Response({'ok': True, 'membership': _subscription(request, subscription, with_qr=True)})
 
 

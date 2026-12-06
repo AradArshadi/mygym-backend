@@ -27,6 +27,7 @@ from .services import (
     membership_checkin_url,
     normalize_booking_datetime,
     refresh_due_membership_qrs_for_user,
+    refresh_membership_access,
     session_checkin_url,
     start_gym_visit,
     complete_gym_visit,
@@ -317,11 +318,13 @@ def refresh_membership_qr(request, subscription_id):
     if request.method != 'POST':
         messages.error(request, 'Invalid request method.')
         return redirect('my_memberships')
-    subscription = get_object_or_404(GymSubscription, id=subscription_id, customer=request.user)
+    try:
+        subscription = refresh_membership_access(customer=request.user, subscription_id=subscription_id, force=True)
+    except GymSubscription.DoesNotExist:
+        raise Http404('Membership not found.')
     if not subscription.is_active:
         messages.warning(request, 'This access pass is not active.')
         return redirect('my_memberships')
-    subscription.refresh_qr_if_needed(force=True)
     messages.success(request, 'Access Pass QR refreshed.')
     return redirect('my_memberships')
 

@@ -153,6 +153,21 @@ class GymImageApiTests(TestCase):
         PILImage.new('RGB', (3, 3), (255, 100, 0)).save(stream, format='PNG')
         return SimpleUploadedFile('photo.png', stream.getvalue(), content_type='image/png')
 
+    def test_pending_gym_media_is_listed_only_to_its_owner_or_staff(self):
+        path = '/api/gyms/image-api-gym/images/'
+        GymImage.objects.create(gym=self.gym, external_url='https://example.invalid/photo.png')
+        self.assertEqual(self.client.get(path).status_code, 401)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(path).status_code, 200)
+        self.gym.status = Gym.Status.PENDING
+        self.gym.save(update_fields=['status'])
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(path).status_code, 200)
+        staff = get_user_model().objects.create_user(username='image_staff', is_staff=True)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(path).status_code, 200)
+
     @patch('apps.gyms.forms.upload_image')
     def test_owner_upload_stores_remote_url_without_local_image(self, mocked_upload):
         mocked_upload.return_value = HostedImage(

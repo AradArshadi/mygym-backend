@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Avg, Count, Min, Prefetch, Q
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiExample, OpenApiParameter, OpenApiResponse, extend_schema, inline_serializer
+from drf_spectacular.utils import OpenApiExample, OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -190,7 +190,6 @@ class DemoStatusAPIView(APIView):
             'Admin-only endpoint. Shows whether demo tools are enabled and how much demo analytics data exists. '
             'Use this before running seed/reset operations from Swagger.'
         ),
-        responses={200: OpenApiResponse(description='Demo tooling status and counts.')},
     )
     def get(self, request):
         demo_users = User.objects.filter(username__startswith=DEMO_USERNAME_PREFIX)
@@ -238,7 +237,6 @@ class DemoSeedAnalyticsAPIView(APIView):
             },
             request_only=True,
         )],
-        responses={200: OpenApiResponse(description='Command output and parsed options.'), 403: OpenApiResponse(description='Demo tools disabled.')},
     )
     def post(self, request):
         if not getattr(settings, 'DEMO_TOOLS_ENABLED', False):
@@ -302,7 +300,6 @@ class DemoResetAnalyticsAPIView(APIView):
             'Deletes only records created by the demo analytics tool. Real users, real owners, and real gyms are not deleted. '
             'Requires staff/admin access and DEMO_TOOLS_ENABLED=True.'
         ),
-        responses={200: OpenApiResponse(description='Deleted object counts.')},
     )
     def post(self, request):
         if not getattr(settings, 'DEMO_TOOLS_ENABLED', False):
@@ -339,7 +336,6 @@ class OwnerPortfolioAnalyticsAPIView(APIView):
             OpenApiParameter('days', int, OpenApiParameter.QUERY, description='Analytics range. Allowed: 7, 30, 90, 120, 360.'),
             OpenApiParameter('owner_username', str, OpenApiParameter.QUERY, description='Admin-only owner username filter.'),
         ],
-        responses={200: OpenApiResponse(description='Owner analytics payload.')},
     )
     def get(self, request):
         days = normalize_analytics_days(request.query_params.get('days'), default=30)
@@ -377,7 +373,6 @@ class OwnerGymAnalyticsAPIView(APIView):
             'estimated income streams, conversion metrics, recent check-ins, views, and favorites.'
         ),
         parameters=[OpenApiParameter('days', int, OpenApiParameter.QUERY, description='Analytics range. Allowed: 7, 30, 90, 120, 360.')],
-        responses={200: OpenApiResponse(description='Per-gym analytics payload.')},
     )
     def get(self, request, gym_id):
         days = normalize_analytics_days(request.query_params.get('days'), default=30)
@@ -422,24 +417,6 @@ class GymListAPIView(APIView):
             OpenApiParameter('sort', str, OpenApiParameter.QUERY, description='newest, rating, price_asc, price_desc, or name.'),
             OpenApiParameter('facilities', int, OpenApiParameter.QUERY, many=True, description='Repeat to require all selected facility IDs.'),
         ],
-        responses=inline_serializer('GymDiscoveryPage', fields={
-            'count': serializers.IntegerField(), 'page': serializers.IntegerField(),
-            'page_size': serializers.IntegerField(), 'num_pages': serializers.IntegerField(),
-            'has_next': serializers.BooleanField(), 'has_previous': serializers.BooleanField(),
-            'filters': serializers.DictField(),
-            'results': inline_serializer('GymDiscoveryCard', many=True, fields={
-                'id': serializers.IntegerField(), 'name': serializers.CharField(), 'slug': serializers.CharField(),
-                'city': serializers.CharField(), 'address': serializers.CharField(), 'description': serializers.CharField(),
-                'starting_price': serializers.DecimalField(max_digits=8, decimal_places=2),
-                'one_time_visit_price': serializers.DecimalField(max_digits=8, decimal_places=2, allow_null=True),
-                'status': serializers.CharField(), 'status_label': serializers.CharField(),
-                'rating': serializers.FloatField(), 'review_count': serializers.IntegerField(),
-                'favorite_count': serializers.IntegerField(), 'facilities': serializers.ListField(child=serializers.DictField()),
-                'is_favorite': serializers.BooleanField(), 'cover_image': serializers.CharField(allow_blank=True),
-                'detail_url': serializers.CharField(),
-                'latitude': serializers.CharField(allow_null=True), 'longitude': serializers.CharField(allow_null=True),
-            }),
-        }),
     )
     def get(self, request):
         filters = ExploreFilterInput(data={key: value for key, value in {
@@ -572,10 +549,16 @@ class GymFavoriteAPIView(APIView):
 class GymImageListCreateAPIView(APIView):
     """Owner/admin image upload endpoint backed by ImgBB."""
 
-    @extend_schema(tags=['Gyms'], summary='List gym images or upload a new image to ImgBB.')
+    @extend_schema(tags=['Gyms'], summary='List visible gym images.')
     def get(self, request, slug):
         try:
-            gym = Gym.objects.prefetch_related('images').get(slug=slug)
+            visible = Q(status=Gym.Status.APPROVED)
+            if request.user.is_authenticated:
+                if request.user.is_staff or request.user.role == 'ADMIN':
+                    visible = Q()
+                else:
+                    visible |= Q(owner=request.user)
+            gym = Gym.objects.filter(visible).prefetch_related('images').get(slug=slug)
         except Gym.DoesNotExist:
             return Response({'detail': 'Gym not found.'}, status=status.HTTP_404_NOT_FOUND)
         return Response({
@@ -808,7 +791,6 @@ class EmailProbeAPIView(APIView):
         summary='Send a test myGym email.',
         description='Admin-only diagnostic endpoint. Sends a branded email and logs success/failure through SystemLog.',
         request=EmailProbeRequestSerializer,
-        responses={200: OpenApiResponse(description='Email probe result.')},
     )
     def post(self, request):
         serializer = EmailProbeRequestSerializer(data=request.data)

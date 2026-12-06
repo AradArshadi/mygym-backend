@@ -67,6 +67,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'apps.systemlogs.qr.QRResponseProtection',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -199,7 +200,8 @@ if RUNNING_TESTS:
 
 # REST API / OpenAPI documentation
 REST_FRAMEWORK = {
-    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'NUM_PROXIES': 0,
+    'DEFAULT_SCHEMA_CLASS': 'apps.api.openapi.MyGymSchema',
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework.authentication.BasicAuthentication',
         'rest_framework.authentication.SessionAuthentication',
@@ -223,6 +225,10 @@ SPECTACULAR_SETTINGS = {
         'Use Swagger for testing, demo seeding, owner analytics inspection, fitness debugging, and email diagnostics.'
     ),
     'VERSION': '0.9.3.0',
+    'POSTPROCESSING_HOOKS': [
+        'drf_spectacular.hooks.postprocess_schema_enums',
+        'apps.api.openapi.document_django_api_routes',
+    ],
     'SERVE_INCLUDE_SCHEMA': False,
     'SWAGGER_UI_DIST': 'SIDECAR',
     'SWAGGER_UI_FAVICON_HREF': 'SIDECAR',
@@ -284,6 +290,9 @@ LOG_ALL_REQUESTS = config('LOG_ALL_REQUESTS', default=False, cast=bool)
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
+    'filters': {
+        'redact_qr': {'()': 'apps.systemlogs.qr.RedactQRLogFilter'},
+    },
     'formatters': {
         'verbose': {
             'format': '[{asctime}] {levelname} {name} {module}:{lineno} - {message}',
@@ -298,6 +307,7 @@ LOGGING = {
         'console': {
             'class': 'logging.StreamHandler',
             'formatter': 'simple',
+            'filters': ['redact_qr'],
         },
         'app_file': {
             'class': 'logging.handlers.RotatingFileHandler',
@@ -305,6 +315,7 @@ LOGGING = {
             'maxBytes': 1024 * 1024 * 5,
             'backupCount': 5,
             'formatter': 'verbose',
+            'filters': ['redact_qr'],
         },
         'email_file': {
             'class': 'logging.handlers.RotatingFileHandler',
@@ -312,9 +323,15 @@ LOGGING = {
             'maxBytes': 1024 * 1024 * 5,
             'backupCount': 5,
             'formatter': 'verbose',
+            'filters': ['redact_qr'],
         },
     },
     'loggers': {
+        'django.server': {
+            'handlers': ['console'] if IS_VERCEL else ['console', 'app_file'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
         'django': {
             'handlers': ['console'] if IS_VERCEL else ['console', 'app_file'],
             'level': LOG_LEVEL,

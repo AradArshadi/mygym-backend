@@ -86,3 +86,16 @@ class LoginSecurityTests(TestCase):
             statuses.append(response.status_code)
 
         self.assertNotIn(500, statuses)
+
+    def test_forwarded_ip_does_not_select_another_throttle_bucket(self):
+        client, token = self._csrf_client()
+        codes = [
+            client.post(
+                '/api/v1/auth/login/', {'username': self.user.username, 'password': 'wrong-password'},
+                content_type='application/json', HTTP_X_CSRFTOKEN=token,
+                HTTP_X_FORWARDED_FOR=f'192.0.2.{index}', REMOTE_ADDR='127.0.0.1',
+            ).status_code
+            for index in range(1, 11)
+        ]
+        self.assertEqual(codes[0], 400)
+        self.assertEqual(codes[-1], 429)
