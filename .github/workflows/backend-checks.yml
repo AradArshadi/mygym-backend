@@ -12,12 +12,29 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: phase0_ci
+          POSTGRES_USER: phase0
+          POSTGRES_PASSWORD: phase0-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U phase0 -d phase0_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       ENVIRONMENT: test
       DEBUG: "True"
       DB_ENGINE: sqlite
       DB_NAME: ci.sqlite3
       USE_SQLITE_FOR_TESTS: "True"
+      SECRET_KEY: phase0-only-synthetic-test-key-for-ci-with-no-production-data
+      ALLOWED_HOSTS: testserver,localhost
+      LOG_LEVEL: CRITICAL
       EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
     steps:
       - name: Check out backend
@@ -32,11 +49,6 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.txt
 
-      - name: Install MySQL client build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential default-libmysqlclient-dev pkg-config
-
       - name: Install Python dependencies
         run: python -m pip install -r requirements.txt
 
@@ -46,5 +58,36 @@ jobs:
       - name: Check for missing migrations
         run: python manage.py makemigrations --check --dry-run
 
-      - name: Run backend regression tests
+      - name: Run SQLite regression tests
         run: python manage.py test --noinput
+
+      - name: Check production settings without connecting to a deployed database
+        env:
+          ENVIRONMENT: production
+          DEBUG: "False"
+          ALLOWED_HOSTS: mygym.example.invalid
+          DATABASE_URL: postgresql://phase0:phase0-ci-only@127.0.0.1:5432/phase0_ci
+        run: python manage.py check --deploy --tag security --fail-level WARNING
+
+      - name: Migrate and test disposable PostgreSQL
+        env:
+          DATABASE_URL: postgresql://phase0:phase0-ci-only@127.0.0.1:5432/phase0_ci
+          USE_SQLITE_FOR_TESTS: "False"
+        run: |
+          python manage.py migrate --noinput
+          python manage.py makemigrations --check --dry-run
+          python manage.py test --noinput
+
+      - name: Generate and validate OpenAPI
+        run: python manage.py spectacular --validate --file "$RUNNER_TEMP/mygym-openapi.yaml"
+
+      - name: Audit runtime dependency advisories
+        run: |
+          python -m pip install pip-audit==2.10.1 ruff==0.17.6
+          python -m pip_audit -r requirements.txt --no-deps --disable-pip
+
+      - name: Lint for invalid Python and undefined names
+        run: python -m ruff check --select F63,F7,F82 apps core scripts manage.py
+
+      - name: Enforce the OpenAPI contract gate
+        run: python manage.py spectacular --validate --fail-on-warn --file "$RUNNER_TEMP/mygym-openapi.yaml"

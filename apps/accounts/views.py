@@ -5,7 +5,6 @@ from django.contrib.auth import login
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.views import LoginView
 from django.shortcuts import redirect, render
-from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from .models import User
@@ -84,7 +83,9 @@ class MyGymLoginView(LoginView):
 
 def register(request):
     next_url = request.GET.get('next', '')
-    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+    if not next_url.startswith(('/', 'https://', 'http://')) or not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure(),
+    ):
         next_url = ''
     if request.method == 'POST':
         form = RegisterForm(request.POST)
@@ -101,9 +102,4 @@ def register(request):
             return redirect(next_url or default_url)
     else:
         form = RegisterForm()
-    return render(request, 'accounts/register.html', {
-        'form': form,
-        'next_url': next_url,
-        'login_url': '/login' if settings.IS_VERCEL else reverse('login'),
-        'explore_url': '/explore' if settings.IS_VERCEL else reverse('gym_list'),
-    })
+    return render(request, 'accounts/register.html', {'form': form, 'next_url': next_url})

@@ -284,7 +284,7 @@ def update_booking_status(request, booking_id, action):
     new_status = mapping[action]
     with transaction.atomic():
         booking = get_object_or_404(
-            Booking.objects.select_for_update().select_related('customer', 'gym', 'gym__owner', 'plan'),
+            Booking.objects.select_for_update(),
             id=booking_id,
         )
         old_status = booking.status

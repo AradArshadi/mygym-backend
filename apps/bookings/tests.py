@@ -69,6 +69,20 @@ class BookingInfrastructureTests(TestCase):
             customer_note='I want to visit.',
         )
 
+    def test_second_session_code_cannot_credit_an_existing_visit(self):
+        first = self.make_booking(status=Booking.Status.CONFIRMED)
+        first_session, _ = create_operational_records_for_confirmed_booking(first)
+        self.when += timedelta(minutes=5)
+        second = self.make_booking(status=Booking.Status.CONFIRMED)
+        second_session, _ = create_operational_records_for_confirmed_booking(second)
+        self.client.force_login(self.owner)
+        url = '/api/v1/owner/check-in/'
+        self.assertEqual(self.client.post(url, {'token': str(first_session.qr_token)}).status_code, 200)
+        self.assertEqual(self.client.post(url, {'token': str(second_session.qr_token)}).status_code, 400)
+        second_session.refresh_from_db()
+        self.assertIsNone(second_session.qr_used_at)
+        self.assertEqual(GymCheckIn.objects.filter(customer=self.customer).count(), 1)
+
     def test_owner_confirmation_creates_session_and_access_pass(self):
         booking = self.make_booking(plan=self.plan)
         self.client.force_login(self.owner)

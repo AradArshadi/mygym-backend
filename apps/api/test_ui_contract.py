@@ -54,12 +54,17 @@ class UiContractTests(TestCase):
         for gym in [self.first, self.second]:
             Booking.objects.create(customer=self.customer, gym=gym, booking_datetime=timezone.now())
         self.client.force_authenticate(self.owner)
-        data = self.client.get(f'/api/v1/owner/dashboard/?gym_id={self.first.id}').json()
+        with self.assertNumQueries(14):
+            data = self.client.get(f'/api/v1/owner/dashboard/?gym_id={self.first.id}').json()
         self.assertEqual(data['stats']['gyms'], 1)
         self.assertEqual(data['stats']['pending_bookings'], 1)
         self.assertEqual(data['bookings']['count'], 1)
         self.assertEqual(data['pending_requests'][0]['gym']['id'], self.first.id)
         self.assertEqual(len(data['gyms']), 2)  # Selector retains the owner's other gyms.
+        self.assertEqual(
+            {item['id']: set(item['facilities']) for item in data['gyms']},
+            {self.first.id: {self.sauna.id, self.weights.id}, self.second.id: {self.weights.id}},
+        )
         self.client.force_authenticate(self.other)
         self.assertEqual(self.client.get(f'/api/v1/owner/dashboard/?gym_id={self.first.id}').status_code, 404)
         self.assertEqual(self.client.get('/api/v1/owner/dashboard/?gym_id=bad').status_code, 400)

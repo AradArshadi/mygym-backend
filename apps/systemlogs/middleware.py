@@ -4,7 +4,7 @@ import time
 from django.conf import settings
 from django.utils.deprecation import MiddlewareMixin
 
-from .services import log_event
+from .services import log_event, redact_qr_path
 
 request_logger = logging.getLogger('mygym.requests')
 
@@ -26,12 +26,13 @@ class RequestLoggingMiddleware(MiddlewareMixin):
         is_error = response.status_code >= 400
         if should_log_all or is_error:
             level = 'ERROR' if response.status_code >= 500 else 'WARNING' if response.status_code >= 400 else 'INFO'
-            request_logger.info('%s %s %s %sms', request.method, request.path, response.status_code, duration_ms)
+            path = redact_qr_path(request.path)
+            request_logger.info('%s %s %s %sms', request.method, path, response.status_code, duration_ms)
             log_event(
                 level=level,
                 category='SYSTEM',
                 event='http_response',
-                message=f'{request.method} {request.path} returned {response.status_code}',
+                message=f'{request.method} {path} returned {response.status_code}',
                 actor=getattr(request, 'user', None),
                 request=request,
                 metadata={'method': request.method, 'status_code': response.status_code, 'duration_ms': duration_ms},

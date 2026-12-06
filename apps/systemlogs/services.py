@@ -1,7 +1,13 @@
 import logging
+import re
 import traceback
 
 logger = logging.getLogger('mygym.events')
+QR_PATH = re.compile(r'(/bookings/(?:sessions|memberships)/check-in/)[^/\s]+', re.IGNORECASE)
+
+
+def redact_qr_path(value):
+    return QR_PATH.sub(r'\1[redacted]', value)
 
 
 def get_client_ip(request):
@@ -42,7 +48,7 @@ def log_event(*, level='INFO', category='SYSTEM', event='event', message='', act
             related_model=related_model or '',
             related_id=str(related_id or ''),
             metadata=metadata,
-            path=request.path if request else '',
+            path=redact_qr_path(request.path) if request else '',
             ip_address=get_client_ip(request),
             user_agent=request.META.get('HTTP_USER_AGENT', '') if request else '',
         )

@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from decouple import config, Csv
 from django.core.exceptions import ImproperlyConfigured
@@ -10,13 +11,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 RUNNING_TESTS = any(arg == 'test' for arg in sys.argv)
 
-ENVIRONMENT = config('ENVIRONMENT', default='development')
-IS_PRODUCTION = ENVIRONMENT.lower() in {'production', 'prod'}
 IS_VERCEL = config('VERCEL', default=False, cast=bool)
-VERCEL_HOST = config('VERCEL_URL', default='') if IS_VERCEL else ''
-VERCEL_PRODUCTION_HOST = ''
-if IS_VERCEL and config('VERCEL_ENV', default='') == 'production':
-    VERCEL_PRODUCTION_HOST = config('VERCEL_PROJECT_PRODUCTION_URL', default='')
+VERCEL_ENV = config('VERCEL_ENV', default='')
+IS_HOSTED_VERCEL = IS_VERCEL and VERCEL_ENV in {'production', 'preview'}
+ENVIRONMENT = config('ENVIRONMENT', default='production' if IS_HOSTED_VERCEL else 'development')
+IS_PRODUCTION = IS_HOSTED_VERCEL or ENVIRONMENT.lower() in {'production', 'prod'}
 
 SECRET_KEY = config('SECRET_KEY', default='')
 if not SECRET_KEY:
@@ -27,12 +26,21 @@ elif IS_PRODUCTION and SECRET_KEY == 'dev-secret-key-change-me':
     raise ImproperlyConfigured('Production cannot use the development SECRET_KEY fallback.')
 
 DEBUG = config('DEBUG', default=not IS_PRODUCTION, cast=bool)
-default_hosts = ','.join(dict.fromkeys(filter(None, (VERCEL_HOST, VERCEL_PRODUCTION_HOST))))
+deployment_hosts = []
+if IS_VERCEL:
+    deployment_hosts.append(config('VERCEL_URL', default=''))
+    if VERCEL_ENV == 'production':
+        deployment_hosts.append(config('VERCEL_PROJECT_PRODUCTION_URL', default=''))
+default_hosts = ','.join(dict.fromkeys(filter(None, deployment_hosts)))
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default=default_hosts or '127.0.0.1,localhost', cast=Csv())
-if IS_PRODUCTION and not DEBUG:
+if IS_PRODUCTION:
+    if DEBUG:
+        raise ImproperlyConfigured('DEBUG must be disabled in production.')
     local_only_hosts = {'127.0.0.1', 'localhost', ''}
-    if not ALLOWED_HOSTS or set(ALLOWED_HOSTS).issubset(local_only_hosts):
-        raise ImproperlyConfigured('Production ALLOWED_HOSTS must include the deployed domain.')
+    if not ALLOWED_HOSTS or set(ALLOWED_HOSTS).issubset(local_only_hosts) or any(
+        not host or host.startswith('.') or any(char in host for char in '*/:@ ') for host in ALLOWED_HOSTS
+    ):
+        raise ImproperlyConfigured('Production ALLOWED_HOSTS must contain explicit deployed hostnames.')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -93,14 +101,17 @@ WSGI_APPLICATION = 'core.wsgi.application'
 DB_ENGINE = config('DB_ENGINE', default='sqlite')
 DATABASE_URL = config('DATABASE_URL', default='')
 USE_SQLITE_FOR_TESTS = config('USE_SQLITE_FOR_TESTS', default=True, cast=bool)
+if IS_PRODUCTION and RUNNING_TESTS:
+    raise ImproperlyConfigured('Tests cannot run under production settings.')
+if IS_PRODUCTION and (not DATABASE_URL or urlsplit(DATABASE_URL).scheme not in {'postgres', 'postgresql'}):
+    raise ImproperlyConfigured('Production requires a PostgreSQL DATABASE_URL.')
 
 # Tests should be isolated from the developer/production database.
 # By default, `python manage.py test ...` uses an in-memory SQLite database, even if
 # the application itself is configured for MySQL. This prevents broken or leftover
 # MySQL test schemas from causing migration errors such as
 # "Table 'gyms_importbatch' already exists".
-# Set USE_SQLITE_FOR_TESTS=False only when you intentionally want to run the
-# suite against MySQL and you have a clean test database.
+# Set USE_SQLITE_FOR_TESTS=False only against a disposable database server.
 if RUNNING_TESTS and USE_SQLITE_FOR_TESTS:
     DATABASES = {
         'default': {
@@ -110,10 +121,7 @@ if RUNNING_TESTS and USE_SQLITE_FOR_TESTS:
     }
 elif DATABASE_URL:
     import dj_database_url
-
-    DATABASES = {'default': dj_database_url.parse(DATABASE_URL, conn_max_age=0, ssl_require=True)}
-elif IS_VERCEL and IS_PRODUCTION:
-    raise ImproperlyConfigured('DATABASE_URL must be set for production on Vercel.')
+    DATABASES = {'default': dj_database_url.parse(DATABASE_URL, conn_max_age=0, ssl_require=IS_PRODUCTION)}
 elif DB_ENGINE == 'mysql':
     DATABASES = {
         'default': {
@@ -129,10 +137,11 @@ elif DB_ENGINE == 'mysql':
         }
     }
 else:
+    db_name = config('DB_NAME', default='db.sqlite3')
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / config('DB_NAME', default='db.sqlite3'),
+            'NAME': db_name if db_name == ':memory:' else BASE_DIR / db_name,
         }
     }
 
@@ -153,17 +162,13 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static']
-# The Vercel function ships Django's static sources alongside its templates.
 WHITENOISE_USE_FINDERS = IS_VERCEL
-STATICFILES_BACKEND = 'django.contrib.staticfiles.storage.StaticFilesStorage'
-if IS_PRODUCTION and not IS_VERCEL:
-    STATICFILES_BACKEND = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 STORAGES = {
     'default': {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
     },
     'staticfiles': {
-        'BACKEND': STATICFILES_BACKEND,
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage' if IS_PRODUCTION and not IS_VERCEL else 'django.contrib.staticfiles.storage.StaticFilesStorage',
     },
 }
 MEDIA_URL = '/media/'
@@ -259,10 +264,20 @@ SECURE_HSTS_PRELOAD = config('SECURE_HSTS_PRELOAD', default=IS_PRODUCTION, cast=
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 CSRF_TRUSTED_ORIGINS = [origin for origin in config('CSRF_TRUSTED_ORIGINS', default='', cast=Csv()) if origin]
+if IS_PRODUCTION:
+    if not (SECURE_SSL_REDIRECT and SESSION_COOKIE_SECURE and CSRF_COOKIE_SECURE):
+        raise ImproperlyConfigured('Production requires HTTPS redirect and secure session/CSRF cookies.')
+    for origin in CSRF_TRUSTED_ORIGINS:
+        value = urlsplit(origin)
+        if (value.scheme != 'https' or not value.hostname or '*' in origin or value.username
+                or value.password or value.path or value.query or value.fragment):
+            raise ImproperlyConfigured('Production CSRF_TRUSTED_ORIGINS must contain exact HTTPS origins.')
 
 
 # Logging / observability
 LOG_DIR = BASE_DIR / 'logs'
+if not IS_VERCEL:
+    LOG_DIR.mkdir(exist_ok=True)
 LOG_LEVEL = config('LOG_LEVEL', default='INFO')
 LOG_ALL_REQUESTS = config('LOG_ALL_REQUESTS', default=False, cast=bool)
 
@@ -284,39 +299,44 @@ LOGGING = {
             'class': 'logging.StreamHandler',
             'formatter': 'simple',
         },
+        'app_file': {
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': LOG_DIR / 'mygym.log',
+            'maxBytes': 1024 * 1024 * 5,
+            'backupCount': 5,
+            'formatter': 'verbose',
+        },
+        'email_file': {
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': LOG_DIR / 'emails.log',
+            'maxBytes': 1024 * 1024 * 5,
+            'backupCount': 5,
+            'formatter': 'verbose',
+        },
     },
     'loggers': {
         'django': {
-            'handlers': ['console'],
+            'handlers': ['console'] if IS_VERCEL else ['console', 'app_file'],
             'level': LOG_LEVEL,
             'propagate': True,
         },
         'mygym.events': {
-            'handlers': ['console'],
+            'handlers': ['console'] if IS_VERCEL else ['console', 'app_file'],
             'level': LOG_LEVEL,
             'propagate': False,
         },
         'mygym.requests': {
-            'handlers': ['console'],
+            'handlers': ['console'] if IS_VERCEL else ['console', 'app_file'],
             'level': LOG_LEVEL,
             'propagate': False,
         },
         'mygym.emails': {
-            'handlers': ['console'],
+            'handlers': ['console'] if IS_VERCEL else ['console', 'email_file'],
             'level': LOG_LEVEL,
             'propagate': False,
         },
     },
 }
-if not IS_VERCEL:
-    LOG_DIR.mkdir(exist_ok=True)
-    for handler_name, filename in [('app_file', 'mygym.log'), ('email_file', 'emails.log')]:
-        LOGGING['handlers'][handler_name] = {
-            'class': 'logging.handlers.RotatingFileHandler',
-            'filename': LOG_DIR / filename,
-            'maxBytes': 1024 * 1024 * 5,
-            'backupCount': 5,
-            'formatter': 'verbose',
-        }
-    for logger_name, logger in LOGGING['loggers'].items():
-        logger['handlers'].append('email_file' if logger_name == 'mygym.emails' else 'app_file')
+if IS_VERCEL:
+    del LOGGING['handlers']['app_file']
+    del LOGGING['handlers']['email_file']

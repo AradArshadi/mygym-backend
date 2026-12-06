@@ -1,0 +1,3 @@
+# Optional driver for legacy local MySQL environments.
+-r requirements.txt
+mysqlclient==2.2.8

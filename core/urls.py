@@ -5,7 +5,11 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 
+from .health import health, readiness
+
 urlpatterns = [
+    path('api/health/', health, name='api_health'),
+    path('api/ready/', readiness, name='api_ready'),
     path('admin/', admin.site.urls),
     path('accounts/', include('apps.accounts.urls')),
     path('fitness/', include('apps.fitness.urls')),

@@ -264,13 +264,14 @@ def start_gym_visit(*, customer, gym, actor, entry_method, session=None, subscri
         existing = (
             GymVisit.objects.select_for_update()
             .filter(customer=customer, status=GymVisit.Status.ACTIVE)
-            .select_related('gym', 'subscription__plan')
             .first()
         )
         if existing:
             if existing.gym_id == gym.id:
+                if session is not None and existing.session_id != session.pk:
+                    raise ValueError('Finish the active visit before using another session code.')
                 return existing, False
-            raise ValueError(f'Customer already has an active visit at {existing.gym.name}.')
+            raise ValueError('Customer already has an active visit at another gym.')
 
         try:
             with transaction.atomic():
@@ -285,7 +286,9 @@ def start_gym_visit(*, customer, gym, actor, entry_method, session=None, subscri
         except IntegrityError:
             visit = GymVisit.objects.get(customer=customer, status=GymVisit.Status.ACTIVE)
             if visit.gym_id != gym.id:
-                raise ValueError(f'Customer already has an active visit at {visit.gym.name}.')
+                raise ValueError('Customer already has an active visit at another gym.')
+            if session is not None and visit.session_id != session.pk:
+                raise ValueError('Finish the active visit before using another session code.')
             return visit, False
 
     log_event(
@@ -302,17 +305,19 @@ def complete_gym_visit(*, visit, actor, request=None):
     from .models import GymVisit, Session
 
     with transaction.atomic():
-        locked = GymVisit.objects.select_for_update().select_related('gym', 'customer', 'session').get(pk=visit.pk)
+        # Redemption takes the session lock before it looks for an active visit.
+        session = Session.objects.select_for_update().filter(pk=visit.session_id).first() if visit.session_id else None
+        locked = GymVisit.objects.select_for_update().get(pk=visit.pk)
         if locked.status != GymVisit.Status.ACTIVE:
             return locked, False
         locked.status = GymVisit.Status.COMPLETED
         locked.checked_out_at = timezone.now()
         locked.checked_out_by = actor
         locked.save(update_fields=['status', 'checked_out_at', 'checked_out_by', 'updated_at'])
-        if locked.session_id and locked.session.status == Session.Status.CHECKED_IN:
-            locked.session.status = Session.Status.COMPLETED
-            locked.session.end_time = locked.checked_out_at
-            locked.session.save(update_fields=['status', 'end_time', 'updated_at'])
+        if session is not None and locked.session_id == session.pk and session.status == Session.Status.CHECKED_IN:
+            session.status = Session.Status.COMPLETED
+            session.end_time = locked.checked_out_at
+            session.save(update_fields=['status', 'end_time', 'updated_at'])
 
     log_event(
         level='INFO', category='CHECKIN', event='gym_visit_completed',

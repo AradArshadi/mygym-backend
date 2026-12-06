@@ -77,7 +77,7 @@
 <body>
   <header class="signup-header">
     <a class="brand" href="/" aria-label="myGym home">my<span>Gym</span></a>
-    <a href="{{ explore_url }}">Back to explore <span aria-hidden="true">↗</span></a>
+    <a href="/explore">Back to explore <span aria-hidden="true">↗</span></a>
   </header>
   <main class="signup-layout">
     <aside class="signup-story" aria-label="Your myGym journey">
@@ -115,7 +115,7 @@
         {% endfor %}
         <button class="signup-submit" type="submit">Create account <span aria-hidden="true">↗</span></button>
       </form>
-      <p class="signin-link">Already part of myGym? <a href="{{ login_url }}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">Sign in</a></p>
+      <p class="signin-link">Already part of myGym? <a href="/login{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">Sign in</a></p>
     </section>
   </main>
 </body>

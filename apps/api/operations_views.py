@@ -60,7 +60,7 @@ def gym_data(gym):
         'latitude': str(gym.latitude) if gym.latitude is not None else '',
         'longitude': str(gym.longitude) if gym.longitude is not None else '',
         'starting_price': str(gym.starting_price), 'status': gym.status,
-        'facilities': list(gym.facilities.values_list('id', flat=True)),
+        'facilities': [facility.pk for facility in gym.facilities.all()],
     }
 
 
@@ -102,7 +102,7 @@ class BookingActionAPIView(APIView):
         target = {'confirm': Booking.Status.CONFIRMED, 'reject': Booking.Status.REJECTED,
                   'cancel': Booking.Status.CANCELLED}[data.validated_data['action']]
         with transaction.atomic():
-            qs = Booking.objects.select_for_update().select_related('gym__owner', 'customer', 'plan')
+            qs = Booking.objects.select_for_update()
             if not is_admin(request.user):
                 qs = qs.filter(gym__owner=request.user)
             booking = get_object_or_404(qs, pk=booking_id)

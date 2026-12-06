@@ -5,11 +5,13 @@ from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
-from rest_framework import status
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.analytics.services import get_peak_hour_data
+from apps.accounts.views import RegisterForm
 from apps.api.throttles import LoginRateThrottle
 from apps.bookings.models import Booking, GymSubscription, GymVisit, Session
 from apps.bookings.services import (
@@ -20,14 +22,33 @@ from apps.bookings.services import (
     normalize_booking_datetime,
     refresh_due_membership_qrs_for_user,
 )
-from apps.emails.services import send_booking_created_to_owner, send_review_notice_to_owner
-from apps.fitness.services import fitness_summary
-from apps.fitness.forms import ProfileUpdateForm
+from apps.emails.services import send_booking_created_to_owner, send_review_notice_to_owner, send_welcome_email
+from apps.fitness.services import fitness_summary, get_or_create_goal
+from apps.fitness.forms import ProfileUpdateForm, WorkoutGoalForm
 from apps.gyms.models import Gym, MembershipPlan
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification_safely
 from apps.reviews.models import Favorite, Review
 from apps.systemlogs.services import log_event
+
+
+class SessionUserSchema(serializers.Serializer):
+    id = serializers.IntegerField()
+    username = serializers.CharField()
+    email = serializers.EmailField(allow_blank=True)
+    first_name = serializers.CharField(allow_blank=True)
+    last_name = serializers.CharField(allow_blank=True)
+    name = serializers.CharField()
+    phone = serializers.CharField(allow_blank=True)
+    role = serializers.CharField()
+    is_staff = serializers.BooleanField()
+    is_superuser = serializers.BooleanField()
+    member_since = serializers.DateField(allow_null=True)
+
+
+class SessionAuthResult(serializers.Serializer):
+    ok = serializers.BooleanField()
+    user = SessionUserSchema()
 
 
 def _decimal(value):
@@ -162,6 +183,7 @@ def _visit(visit):
 class CsrfAPIView(APIView):
     permission_classes = []
 
+    @extend_schema(responses=inline_serializer('CsrfToken', fields={'csrfToken': serializers.CharField()}))
     def get(self, request):
         return Response({'csrfToken': get_token(request)})
 
@@ -169,6 +191,9 @@ class CsrfAPIView(APIView):
 class MeAPIView(APIView):
     permission_classes = []
 
+    @extend_schema(responses=inline_serializer('SessionAccount', fields={
+        'authenticated': serializers.BooleanField(), 'user': SessionUserSchema(allow_null=True),
+    }))
     def get(self, request):
         return Response({'authenticated': request.user.is_authenticated, 'user': _user(request.user)})
 
@@ -179,6 +204,15 @@ class LoginAPIView(APIView):
     authentication_classes = []
     throttle_classes = [LoginRateThrottle]
 
+    @extend_schema(
+        request=inline_serializer('SessionLoginInput', fields={
+            'username': serializers.CharField(), 'password': serializers.CharField(write_only=True),
+        }),
+        responses={200: SessionAuthResult, 400: inline_serializer('SessionLoginError', fields={
+            'detail': serializers.CharField(),
+        }), 403: None, 429: None},
+        description='Creates a Django session. Send the CSRF cookie and X-CSRFToken, including before authentication.',
+    )
     def post(self, request):
         username = str(request.data.get("username", "")).strip()
         password = str(request.data.get("password", ""))
@@ -204,9 +238,44 @@ class LoginAPIView(APIView):
         })
 
 
+@method_decorator(csrf_protect, name='dispatch')
+class RegisterAPIView(APIView):
+    permission_classes = []
+    authentication_classes = []
+    throttle_classes = [LoginRateThrottle]
+
+    @extend_schema(
+        request=inline_serializer('SessionRegistrationInput', fields={
+            'username': serializers.CharField(), 'email': serializers.EmailField(required=False),
+            'role': serializers.ChoiceField(choices=['CUSTOMER', 'OWNER']),
+            'password1': serializers.CharField(write_only=True), 'password2': serializers.CharField(write_only=True),
+        }),
+        responses={201: SessionAuthResult, 400: inline_serializer('SessionRegistrationErrors', fields={
+            'detail': serializers.CharField(), 'errors': serializers.DictField(child=serializers.ListField(child=serializers.CharField())),
+        }), 403: None, 429: None},
+        description='Accepts public member or owner signup. Requires CSRF and rotates the CSRF token at login.',
+    )
+    def post(self, request):
+        form = RegisterForm(request.data)
+        if not form.is_valid():
+            return Response({
+                'detail': 'Please correct the highlighted fields.',
+                'errors': {field: list(messages) for field, messages in form.errors.items()},
+            }, status=status.HTTP_400_BAD_REQUEST)
+        user = form.save()
+        send_welcome_email(user, request=request)
+        log_event(level='INFO', category='AUTH', event='user_registered',
+                  message=f'{user.username} registered as {user.role}', actor=user,
+                  request=request, related_model='User', related_id=user.id)
+        login(request, user)
+        get_token(request)
+        return Response({'ok': True, 'user': _user(user)}, status=status.HTTP_201_CREATED)
+
+
 class LogoutAPIView(APIView):
     permission_classes = []
 
+    @extend_schema(request=None, responses={200: inline_serializer('SessionLogout', fields={'ok': serializers.BooleanField()}), 403: None})
     def post(self, request):
         logout(request)
         return Response({'ok': True})
@@ -503,6 +572,24 @@ class CustomerSettingsAPIView(APIView):
             request=request, related_model='User', related_id=user.id,
         )
         return Response({'ok': True, 'user': _user(user)})
+
+
+class WorkoutGoalInput(serializers.Serializer):
+    weekly_target = serializers.IntegerField(min_value=1, max_value=14)
+
+
+class CustomerGoalAPIView(APIView):
+    @extend_schema(request=WorkoutGoalInput, responses={200: WorkoutGoalInput, 400: None, 401: None, 403: None})
+    def patch(self, request):
+        data = WorkoutGoalInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        goal = get_or_create_goal(request.user)
+        form = WorkoutGoalForm(data.validated_data, instance=goal)
+        if not form.is_valid():
+            return Response({'errors': {field: list(messages) for field, messages in form.errors.items()}},
+                            status=status.HTTP_400_BAD_REQUEST)
+        form.save()
+        return Response({'weekly_target': goal.weekly_target})
 
 
 class GymBookingAPIView(APIView):

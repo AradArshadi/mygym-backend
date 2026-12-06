@@ -422,6 +422,24 @@ class GymListAPIView(APIView):
             OpenApiParameter('sort', str, OpenApiParameter.QUERY, description='newest, rating, price_asc, price_desc, or name.'),
             OpenApiParameter('facilities', int, OpenApiParameter.QUERY, many=True, description='Repeat to require all selected facility IDs.'),
         ],
+        responses=inline_serializer('GymDiscoveryPage', fields={
+            'count': serializers.IntegerField(), 'page': serializers.IntegerField(),
+            'page_size': serializers.IntegerField(), 'num_pages': serializers.IntegerField(),
+            'has_next': serializers.BooleanField(), 'has_previous': serializers.BooleanField(),
+            'filters': serializers.DictField(),
+            'results': inline_serializer('GymDiscoveryCard', many=True, fields={
+                'id': serializers.IntegerField(), 'name': serializers.CharField(), 'slug': serializers.CharField(),
+                'city': serializers.CharField(), 'address': serializers.CharField(), 'description': serializers.CharField(),
+                'starting_price': serializers.DecimalField(max_digits=8, decimal_places=2),
+                'one_time_visit_price': serializers.DecimalField(max_digits=8, decimal_places=2, allow_null=True),
+                'status': serializers.CharField(), 'status_label': serializers.CharField(),
+                'rating': serializers.FloatField(), 'review_count': serializers.IntegerField(),
+                'favorite_count': serializers.IntegerField(), 'facilities': serializers.ListField(child=serializers.DictField()),
+                'is_favorite': serializers.BooleanField(), 'cover_image': serializers.CharField(allow_blank=True),
+                'detail_url': serializers.CharField(),
+                'latitude': serializers.CharField(allow_null=True), 'longitude': serializers.CharField(allow_null=True),
+            }),
+        }),
     )
     def get(self, request):
         filters = ExploreFilterInput(data={key: value for key, value in {

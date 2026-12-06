@@ -143,7 +143,7 @@ def update_booking_status(request, booking_id, status):
 
     with transaction.atomic():
         booking = get_object_or_404(
-            Booking.objects.select_for_update().select_related('gym', 'customer', 'plan'),
+            Booking.objects.select_for_update(),
             id=booking_id, gym__owner=request.user,
         )
         old_status = booking.status
@@ -344,8 +344,11 @@ def session_check_in(request, token):
             return redirect('owner_dashboard')
         try:
             with transaction.atomic():
-                locked = Session.objects.select_for_update().select_related('customer', 'gym', 'booking', 'booking__plan').get(pk=session.pk)
-                if not locked.is_one_time_qr_available:
+                locked = Session.objects.select_for_update().get(pk=session.pk)
+                if not _is_owner_or_admin(request.user, locked.gym) or locked.gym.status != Gym.Status.APPROVED:
+                    messages.error(request, 'This gym is unavailable for check-in.')
+                    return redirect('owner_dashboard')
+                if locked.qr_token != token or not locked.is_one_time_qr_available or locked.booking.status != Booking.Status.CONFIRMED:
                     messages.error(request, 'This one-time session QR has already been used.')
                     return redirect('owner_dashboard')
                 visit, created = start_gym_visit(
@@ -360,7 +363,9 @@ def session_check_in(request, token):
         messages.success(request, f'{locked.customer.get_full_name() or locked.customer.username} is now checked in at {locked.gym.name}.')
         return redirect('owner_dashboard')
 
-    active_visit = GymVisit.objects.filter(customer=session.customer, status=GymVisit.Status.ACTIVE).select_related('gym').first()
+    active_visit = GymVisit.objects.filter(
+        customer=session.customer, gym=session.gym, status=GymVisit.Status.ACTIVE,
+    ).select_related('gym').first() if authorized else None
     return render(request, 'bookings/check_in_validate.html', {
         'mode': 'SESSION', 'valid': valid, 'reason': reason,
         'session': session if authorized else None, 'subscription': None,
@@ -371,7 +376,6 @@ def session_check_in(request, token):
 @login_required
 def membership_check_in(request, token):
     subscription = get_object_or_404(GymSubscription.objects.select_related('customer', 'gym', 'plan'), current_qr_token=token)
-    subscription.mark_expired_if_needed()
     authorized = _is_owner_or_admin(request.user, subscription.gym)
     valid = authorized and subscription.is_active and subscription.qr_is_fresh
     if not authorized:
@@ -389,9 +393,12 @@ def membership_check_in(request, token):
             return redirect('owner_dashboard')
         try:
             with transaction.atomic():
-                locked = GymSubscription.objects.select_for_update().select_related('customer', 'gym', 'plan').get(pk=subscription.pk)
+                locked = GymSubscription.objects.select_for_update().get(pk=subscription.pk)
+                if not _is_owner_or_admin(request.user, locked.gym) or locked.gym.status != Gym.Status.APPROVED:
+                    messages.error(request, 'This gym is unavailable for check-in.')
+                    return redirect('owner_dashboard')
                 locked.mark_expired_if_needed()
-                if not locked.is_active or not locked.qr_is_fresh:
+                if locked.current_qr_token != token or not locked.is_active or not locked.qr_is_fresh:
                     messages.error(request, 'This membership pass is no longer valid.')
                     return redirect('owner_dashboard')
                 visit, created = start_gym_visit(
@@ -415,7 +422,9 @@ def membership_check_in(request, token):
         messages.success(request, f'{locked.customer.get_full_name() or locked.customer.username}: {message}')
         return redirect('owner_dashboard')
 
-    active_visit = GymVisit.objects.filter(customer=subscription.customer, status=GymVisit.Status.ACTIVE).select_related('gym').first()
+    active_visit = GymVisit.objects.filter(
+        customer=subscription.customer, gym=subscription.gym, status=GymVisit.Status.ACTIVE,
+    ).select_related('gym').first() if authorized else None
     return render(request, 'bookings/check_in_validate.html', {
         'mode': 'MEMBERSHIP', 'valid': valid, 'reason': reason,
         'session': None, 'subscription': subscription if authorized else None,

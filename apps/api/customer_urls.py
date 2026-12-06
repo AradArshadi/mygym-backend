@@ -8,6 +8,7 @@ urlpatterns = [
     path('auth/csrf/', views.CsrfAPIView.as_view(), name='react_csrf'),
     path('auth/me/', views.MeAPIView.as_view(), name='react_me'),
     path('auth/login/', views.LoginAPIView.as_view(), name='react_login'),
+    path('auth/register/', views.RegisterAPIView.as_view(), name='api_register'),
     path('auth/logout/', views.LogoutAPIView.as_view(), name='react_logout'),
     path('customer/home/', views.CustomerHomeAPIView.as_view(), name='react_customer_home'),
     path('customer/visit/', views.CustomerVisitAPIView.as_view(), name='react_customer_visit'),
@@ -22,6 +23,7 @@ urlpatterns = [
     path('customer/notifications/read-all/', views.CustomerNotificationsReadAllAPIView.as_view(), name='react_customer_notifications_read_all'),
     path('customer/notifications/<int:notification_id>/read/', views.CustomerNotificationReadAPIView.as_view(), name='react_customer_notification_read'),
     path('customer/settings/', views.CustomerSettingsAPIView.as_view(), name='react_customer_settings'),
+    path('customer/goal/', views.CustomerGoalAPIView.as_view(), name='api_customer_goal'),
     path('gyms/<slug:slug>/bookings/', views.GymBookingAPIView.as_view(), name='react_gym_booking'),
     path('gyms/<slug:slug>/reviews/', views.GymReviewAPIView.as_view(), name='react_gym_review'),
 
