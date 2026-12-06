@@ -122,7 +122,12 @@ if RUNNING_TESTS and USE_SQLITE_FOR_TESTS:
     }
 elif DATABASE_URL:
     import dj_database_url
-    DATABASES = {'default': dj_database_url.parse(DATABASE_URL, conn_max_age=0, ssl_require=IS_PRODUCTION)}
+    DATABASES = {'default': dj_database_url.parse(DATABASE_URL, conn_max_age=0)}
+    if IS_PRODUCTION:
+        # Preserve provider options such as channel binding and stronger TLS verification.
+        options = DATABASES['default'].setdefault('OPTIONS', {})
+        if options.get('sslmode') not in {'require', 'verify-ca', 'verify-full'}:
+            options['sslmode'] = 'require'
 elif DB_ENGINE == 'mysql':
     DATABASES = {
         'default': {

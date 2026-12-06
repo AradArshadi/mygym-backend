@@ -578,7 +578,13 @@ class WorkoutGoalInput(serializers.Serializer):
 
 
 class CustomerGoalAPIView(APIView):
-    @extend_schema(request=WorkoutGoalInput, responses={200: WorkoutGoalInput, 400: None, 401: None, 403: None})
+    @extend_schema(
+        request=dict.fromkeys(
+            ('application/json', 'application/x-www-form-urlencoded', 'multipart/form-data'),
+            {'$ref': '#/components/schemas/WorkoutGoalInput'},
+        ),
+        responses={200: WorkoutGoalInput, 400: None, 401: None, 403: None},
+    )
     def patch(self, request):
         data = WorkoutGoalInput(data=request.data)
         data.is_valid(raise_exception=True)

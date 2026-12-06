@@ -31,7 +31,9 @@ class OpenAPIContractTests(TestCase):
             description='Synthetic', starting_price='20.00', status=Gym.Status.APPROVED,
         )
         MembershipPlan.objects.create(gym=cls.gym, title='Day pass', price=12, duration_days=1, is_trial=True)
-        cls.schema = SchemaGenerator().get_schema(public=True)['paths']
+        specification = SchemaGenerator().get_schema(public=True)
+        cls.schema = specification['paths']
+        cls.schemas = specification['components']['schemas']
 
     def test_operation_ids_access_and_path_specific_contracts(self):
         operations = [item for methods in self.schema.values() for item in methods.values()]
@@ -54,6 +56,13 @@ class OpenAPIContractTests(TestCase):
             request = self.schema[f'/api/v1/gyms/{{slug}}/{action}/']['post']['requestBody']
             self.assertTrue(request['required'])
             self.assertEqual(set(request['content']['application/json']['schema']['required']), fields)
+        goal = self.schema['/api/v1/customer/goal/']['patch']['requestBody']
+        self.assertTrue(goal['required'])
+        self.assertEqual(
+            goal['content']['application/json']['schema']['$ref'],
+            '#/components/schemas/WorkoutGoalInput',
+        )
+        self.assertEqual(self.schemas['WorkoutGoalInput']['required'], ['weekly_target'])
 
     def test_email_password_schema_and_response_reveal_presence_only(self):
         client = APIClient()

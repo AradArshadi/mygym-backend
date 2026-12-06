@@ -315,6 +315,7 @@ class MyGymSchema(AutoSchema):
         if view == 'GymImageListCreateAPIView' and method == 'GET':
             operation['description'] += ' Draft gym lists are restricted to the owning account and administrators.'
         if view == 'CustomerGoalAPIView':
+            operation['requestBody']['required'] = True
             operation['responses']['400'] = self._get_response_for_code(
                 OpenApiResponse({'anyOf': [shapes.FIELD_ERRORS, object_schema(errors=shapes.FIELD_ERRORS)]}, 'Invalid weekly target.'), '400',
             )

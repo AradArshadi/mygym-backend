@@ -5,6 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 
 import yaml
+from django.conf import settings
 from drf_spectacular.validation import validate_schema
 
 
@@ -81,6 +82,8 @@ def main():
     parser.add_argument('--schema', type=Path, default=Path('openapi/mygym-v1.yaml'))
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    if not settings.configured:
+        settings.configure()
     schema = yaml.safe_load(args.schema.read_text(encoding='utf-8'))
     args.output.mkdir(parents=True, exist_ok=True)
     for profile in PROFILES:

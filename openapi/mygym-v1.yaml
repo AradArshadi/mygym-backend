@@ -400,8 +400,6 @@ paths:
                     type: string
                   EMAIL_HOST_USER:
                     type: string
-                  EMAIL_HOST_PASSWORD:
-                    type: string
                   DEFAULT_FROM_EMAIL:
                     type: string
                   SERVER_EMAIL:
@@ -410,6 +408,13 @@ paths:
                     type: string
                   SITE_URL:
                     type: string
+                  EMAIL_HOST_PASSWORD:
+                    type: string
+                    enum:
+                    - SET
+                    - EMPTY
+                    description: Indicates whether a password is configured. The credential
+                      is never returned.
                   EMAIL_PORT:
                     type: integer
                     format: int64
@@ -421,11 +426,11 @@ paths:
                 - EMAIL_BACKEND
                 - EMAIL_HOST
                 - EMAIL_HOST_USER
-                - EMAIL_HOST_PASSWORD
                 - DEFAULT_FROM_EMAIL
                 - SERVER_EMAIL
                 - SUPPORT_EMAIL
                 - SITE_URL
+                - EMAIL_HOST_PASSWORD
                 - EMAIL_PORT
                 - EMAIL_USE_TLS
                 - EMAIL_USE_SSL
@@ -1785,6 +1790,7 @@ paths:
                   type: boolean
               required:
               - image
+        required: true
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -3748,6 +3754,7 @@ paths:
                   - REJECTED
               required:
               - status
+        required: true
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -4005,6 +4012,7 @@ paths:
                   type: boolean
               required:
               - is_visible
+        required: true
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -4170,6 +4178,7 @@ paths:
                   type: boolean
               required:
               - action
+        required: true
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -5998,6 +6007,7 @@ paths:
                   type: string
               required:
               - username
+        required: true
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -7762,6 +7772,7 @@ paths:
                     timezone.
               required:
               - booking_datetime
+        required: true
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -8201,6 +8212,7 @@ paths:
               required:
               - rating
               - comment
+        required: true
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -8373,6 +8385,7 @@ paths:
                   - cancel
               required:
               - action
+        required: true
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -8557,6 +8570,7 @@ paths:
                   description: Credential UUID or full legacy check-in URL.
               required:
               - token
+        required: true
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -9426,6 +9440,7 @@ paths:
               - city
               - address
               - starting_price
+        required: true
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -10084,6 +10099,7 @@ paths:
               - city
               - address
               - starting_price
+        required: true
       security:
       - basicAuth: []
       - cookieAuth: []
