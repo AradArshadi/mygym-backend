@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'drf_spectacular',
     'drf_spectacular_sidecar',
     'apps.accounts',
+    'apps.catalogue',
     'apps.gyms',
     'apps.bookings',
     'apps.reviews',
@@ -362,3 +363,6 @@ LOGGING = {
 if IS_VERCEL:
     del LOGGING['handlers']['app_file']
     del LOGGING['handlers']['email_file']
+
+# Local T1 pilot. Enable only in an explicitly configured non-production environment.
+T1_CATALOGUE_ENABLED = not IS_PRODUCTION and config('T1_CATALOGUE_ENABLED', default=False, cast=bool)

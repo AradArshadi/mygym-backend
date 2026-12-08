@@ -20,6 +20,7 @@ urlpatterns = [
     path('reviews/', include('apps.reviews.urls')),
     path('control/', include('apps.controlpanel.urls')),
     path('api/', include('apps.api.urls')),
+    path('api/v2/', include('apps.catalogue.urls')),
     path('api/schema/', staff_member_required(SpectacularAPIView.as_view()), name='api_schema'),
     path('api/docs/', staff_member_required(SpectacularSwaggerView.as_view(url_name='api_schema')), name='api_docs'),
     path('api/redoc/', staff_member_required(SpectacularRedocView.as_view(url_name='api_schema')), name='api_redoc'),

@@ -78,6 +78,31 @@ Next checkpoint requires a reviewed backend commit and green hosted CI,
 isolated Preview approval, acceptable native mapping evidence, acknowledgement
 of this exact rc.2 by both workstreams, and explicit freeze and T1 approval.
 
+### Final Gate 0 closure evidence
+
+- The configured GitHub origin is `AradArshadi/backend`. Its
+  `rc/gate-0` branch was verified at
+  `01e78c572279010afbcbda31c446becf67c38555` with the regenerated v1
+  artifact included. The hosted backend workflow targets PostgreSQL 18.
+- Temporary Swift Codable and Kotlin sealed DTO adapters compiled and
+  serialized the same JCC workout fixture. Swift also type-checked against
+  iOS 27.1 targeting iOS 17. Both round trips validated against the
+  unchanged OpenAPI 3.1 schema and preserved the required identity and
+  timestamp fields, maximum signed-bigint string ID, decimal scale,
+  explicit null load, and all three result types. Transport probes
+  checked conditional and idempotency headers, ETags, replay markers
+  and typed 409/412 error fields. Strict TypeScript probes passed again.
+- The dropped fields, invalid Swift regex escape and unresolved Kotlin
+  type came from OpenAPI Generator 7.18.0 diagnostic output. The Kotlin
+  adapter compiled with the installed compiler and Gson, outside the
+  timed-out Gradle build. No contract discrepancy was found in the
+  exercised mappings. These probes are isolated tooling evidence for
+  the tested shapes, prior to client integration.
+- Preview is blocked. The linked Vercel project lists database variables
+  shared across Production and Preview. No separate database and
+  credentials were verified, so ingress, response, timeout, routing,
+  HTTPS, database and security limits remain unmeasured.
+
 ## First implemented slice
 
 Customer API and legacy cancellation now use one atomic service and revoke only
