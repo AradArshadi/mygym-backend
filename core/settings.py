@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     'drf_spectacular_sidecar',
     'apps.accounts',
     'apps.catalogue',
+    'apps.training',
     'apps.gyms',
     'apps.bookings',
     'apps.reviews',
@@ -366,3 +367,4 @@ if IS_VERCEL:
 
 # Local T1 pilot. Enable only in an explicitly configured non-production environment.
 T1_CATALOGUE_ENABLED = not IS_PRODUCTION and config('T1_CATALOGUE_ENABLED', default=False, cast=bool)
+T2_TRAINING_PLANS_ENABLED = T1_CATALOGUE_ENABLED and config('T2_TRAINING_PLANS_ENABLED', default=False, cast=bool)

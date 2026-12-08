@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 from django.db import transaction
 
-from .models import AthletePreference, User
+from .models import AthletePreference, IdempotencyRecord, User
 
 
 class GenerationRejected(Exception):
@@ -46,4 +46,5 @@ def rotate_generation(actor_id):
         preference.data_generation = uuid4()
         preference.revision += 1
         preference.save(update_fields=['data_generation', 'revision', 'updated_at'])
+        IdempotencyRecord.objects.filter(actor_id=actor_id).delete()
         yield preference

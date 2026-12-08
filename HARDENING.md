@@ -103,6 +103,26 @@ of this exact rc.2 by both workstreams, and explicit freeze and T1 approval.
   credentials were verified, so ingress, response, timeout, routing,
   HTTPS, database and security limits remain unmeasured.
 
+### T2 local schema checkpoint
+
+- T1 base: `55cac5a471f1543462edfd47ce6e1db1597437f0`. All six catalogue
+  routes matched the candidate in authenticated runtime probes. The v1
+  DRF schema intentionally covers the existing v1 surface. It does not
+  discover the Django v2 views.
+- `openapi/mygym-v2-local.yaml` projects the six T1 and eleven T2
+  operations from JCC-001 rc.2 using the mounted routes. The candidate's
+  internal wire version remains rc.1. The profile includes preferences
+  GET only, as timezone editing belongs to T4.
+- The candidate's weighted prescription input references the fixed
+  three-place `DecimalOutput` schema, while the general decimal-input
+  rules allow one to three places. The implementation uses the candidate's
+  fixed-scale request field without changing the source contract.
+- T2 accepts only materialized commands with a generation, idempotency
+  key and any required strong ETag. Durable local intent and dependency
+  resolution remain client-side under FFCR-01. The 2 MiB application
+  request limit and local database lock handling do not establish Vercel
+  ingress, response or timeout limits.
+
 ## First implemented slice
 
 Customer API and legacy cancellation now use one atomic service and revoke only

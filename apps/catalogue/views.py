@@ -1,5 +1,4 @@
 import re
-from datetime import UTC
 from functools import wraps
 from unicodedata import category
 from uuid import uuid4
@@ -10,6 +9,8 @@ from django.db import OperationalError
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.http import Http404, JsonResponse
 
+from apps.api.v2 import ContractError, error_response, parse_id, validate_query, wire_id, utc_timestamp, invalid
+
 from .models import (
     AnatomyRegionMap, CurrentCatalog, Exercise, ExerciseAssetPlacement, ExerciseEquipment,
     ExerciseMuscle, ExerciseRevision, MuscleGroup, Sport,
@@ -17,21 +18,10 @@ from .models import (
 from .services import catalog_snapshot
 
 
-MAX_ID = 2**63 - 1
 SLUG = re.compile(r'[a-z0-9]+(?:[-_][a-z0-9]+)*')
 CURSOR_SALT = 'mygym.catalogue.keyset.v2'
 PAGE_FIELDS = {'catalog_revision', 'limit', 'cursor'}
 FILTER_FIELDS = {'q', 'sport', 'muscle', 'equipment', 'primary_only'}
-
-
-class ContractError(Exception):
-    def __init__(self, status, code, message, *, meta=None):
-        self.status, self.code, self.message = status, code, message
-        self.meta = meta or {}
-
-
-def invalid(message):
-    return ContractError(400, 'validation_error', message)
 
 
 def not_found():
@@ -58,12 +48,12 @@ def catalogue_view(view):
             with catalog_snapshot() as revision:
                 response = JsonResponse(view(request, revision, *args, **kwargs))
         except (OperationalError, CurrentCatalog.DoesNotExist):
-            response = _error_response(
+            response = error_response(
                 ContractError(503, 'temporarily_unavailable', 'Catalogue temporarily unavailable.'), request_id,
             )
             response['Retry-After'] = '2'
         except ContractError as error:
-            response = _error_response(error, request_id)
+            response = error_response(error, request_id)
             if error.status == 405:
                 response['Allow'] = 'GET'
         response['Cache-Control'] = 'private, no-store'
@@ -73,47 +63,22 @@ def catalogue_view(view):
     return wrapped
 
 
-def _error_response(error, request_id):
-    return JsonResponse({'error': {
-        'code': error.code, 'message': error.message, 'fields': {}, 'meta': error.meta, 'request_id': request_id,
-    }}, status=error.status)
-
-
-def _id(value):
-    if not re.fullmatch(r'[1-9][0-9]{0,18}', value) or int(value) > MAX_ID:
-        raise invalid('Use a positive decimal string identifier.')
-    return int(value)
-
-
-def _query(query, allowed, *, arrays=()):
-    if set(query) - allowed or any(len(values) != 1 for key, values in query.lists() if key not in arrays):
-        raise invalid('Unknown or repeated query parameter.')
-
-
-def _timestamp(value):
-    return value.astimezone(UTC).isoformat(timespec='milliseconds').replace('+00:00', 'Z') if value else None
-
-
 def _catalog_metadata(revision):
-    return {'catalog_revision': str(revision.pk), 'as_of': _timestamp(revision.created_at)}
+    return {'catalog_revision': str(revision.pk), 'as_of': utc_timestamp(revision.created_at)}
 
 
 def _pin(query, revision):
-    if 'catalog_revision' in query and _id(query['catalog_revision']) != revision.pk:
+    if 'catalog_revision' in query and parse_id(query['catalog_revision']) != revision.pk:
         raise revision_changed(revision)
-
-
-def _sid(value):
-    return str(value) if value is not None else None
 
 
 def _taxon(item):
     result = {
         'id': str(item.pk), 'slug': item.slug, 'name': item.canonical_name,
-        'active': item.archived_at is None, 'archived_at': _timestamp(item.archived_at),
+        'active': item.archived_at is None, 'archived_at': utc_timestamp(item.archived_at),
     }
     if isinstance(item, (Sport, MuscleGroup)):
-        result['parent_id'] = _sid(item.parent_id)
+        result['parent_id'] = wire_id(item.parent_id)
     if isinstance(item, MuscleGroup):
         result.update(
             region_slug=item.region_slug,
@@ -169,7 +134,7 @@ def _filters(query):
         values = query.getlist(key)
         if len(values) > 20:
             raise invalid('At most twenty IDs are allowed per filter.')
-        filters[key] = sorted({_id(value) for value in values})
+        filters[key] = sorted({parse_id(value) for value in values})
     return filters
 
 
@@ -197,7 +162,7 @@ def _exercise_rows(rows, filters):
 
 @catalogue_view
 def catalog_revision(request, revision):
-    _query(request.GET, set())
+    validate_query(request.GET, set())
     return _catalog_metadata(revision)
 
 
@@ -205,7 +170,7 @@ def catalog_revision(request, revision):
 def catalog_list(request, revision, model):
     query = request.GET
     exercise_list = model is Exercise
-    _query(query, PAGE_FIELDS | (FILTER_FIELDS if exercise_list else set()), arrays=('muscle', 'equipment') if exercise_list else ())
+    validate_query(query, PAGE_FIELDS | (FILTER_FIELDS if exercise_list else set()), arrays=('muscle', 'equipment') if exercise_list else ())
     _pin(query, revision)
     raw_limit = query.get('limit', '20')
     if not re.fullmatch(r'[0-9]{1,2}', raw_limit) or not 1 <= int(raw_limit) <= 50:
@@ -246,15 +211,15 @@ def catalog_list(request, revision, model):
 @catalogue_view
 def exercise_detail(request, revision, id):
     query = request.GET
-    _query(query, {'catalog_revision', 'exercise_revision_id'})
+    validate_query(query, {'catalog_revision', 'exercise_revision_id'})
     if 'catalog_revision' in query and 'exercise_revision_id' in query:
         raise invalid('Specify only one exercise revision selector.')
     _pin(query, revision)
-    exercise = Exercise.objects.select_related('sport').filter(pk=_id(id)).first()
+    exercise = Exercise.objects.select_related('sport').filter(pk=parse_id(id)).first()
     if exercise is None:
         raise not_found()
     historical = 'exercise_revision_id' in query
-    snapshot_id = _id(query['exercise_revision_id']) if historical else exercise.current_revision_id
+    snapshot_id = parse_id(query['exercise_revision_id']) if historical else exercise.current_revision_id
     snapshot = ExerciseRevision.objects.prefetch_related(*_snapshot_relations()).filter(pk=snapshot_id).first()
     if snapshot is None:
         raise ContractError(409, 'catalog_reference_unavailable', 'Exercise revision unavailable.')

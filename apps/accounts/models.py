@@ -52,3 +52,28 @@ class AthletePreference(models.Model):
         constraints = [
             models.CheckConstraint(condition=models.Q(revision__range=(1, 2**53 - 1)), name='athlete_preference_revision_range'),
         ]
+
+
+class IdempotencyRecord(models.Model):
+    actor = models.ForeignKey(User, on_delete=models.CASCADE)
+    key = models.UUIDField()
+    generation = models.UUIDField()
+    normalizer_version = models.CharField(max_length=32)
+    fingerprint = models.CharField(max_length=64)
+    method = models.CharField(max_length=6)
+    route = models.CharField(max_length=256)
+    conditional_tag = models.CharField(max_length=128, null=True)
+    response_status = models.PositiveSmallIntegerField()
+    response_body = models.BinaryField()
+    stable_headers = models.JSONField(default=dict)
+    committed_at = models.DateTimeField()
+    expires_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['actor', 'key'], name='account_unique_idempotency_key'),
+            models.CheckConstraint(
+                condition=models.Q(response_status__in=[200, 201], expires_at__gt=models.F('committed_at')),
+                name='account_valid_idempotency_receipt',
+            ),
+        ]
