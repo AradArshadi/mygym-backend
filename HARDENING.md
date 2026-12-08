@@ -5,6 +5,79 @@ and paid single-entry visits. The gateway provider remains open. Online payment
 is required before paid pilot sales; this verification gate does not implement
 payments, deployment or settlements.
 
+## Phase 0.2 checkpoint — 8 December 2026
+
+Local verification resumed from backend `34ab6d02cccfafceb6f55c992df2dc459a37f7d1`.
+The backend, React and iOS directories have separate repositories. React and
+iOS remained at `c21f14b8` and `ad2b79d9`. The repository and CI notes
+in the historical sections below predate this checkpoint.
+
+- The v1 schema now requires `weekly_target` on goal PATCH and no longer
+  emits `PatchedWorkoutGoalInput`. Workout duration uses the PostgreSQL
+  integer bound explicitly, so the artifact is identical under SQLite and
+  PostgreSQL. Strict generation and byte comparison passed on both. Customer,
+  business, administration and diagnostics exports validated with 38, 24, 10
+  and 16 operations respectively.
+- Existing booking and review routes now reject malformed IDs, ratings and
+  datetimes without server errors and preserve duplicate `409` responses.
+  The existing Phase 1 tests were retained and their schema assertions now
+  follow the v1 inline response shapes. The public gym detail schema specifies
+  exactly 24 popular-time buckets.
+- Python 3.12 with the checked-in hash-locked dependencies passed 138 SQLite
+  tests (9 PostgreSQL-only skips), 147 tests on disposable PostgreSQL 16.16,
+  and a separate run of all 9 PostgreSQL concurrency tests. Both migration
+  drift checks and Django's production configuration check passed. The
+  dependency audit found no known vulnerabilities after matching CI's
+  pip 26.3. No new migrations. Hosted CI uses PostgreSQL 18 and needs a fresh
+  run against the reviewed commit.
+
+### JCC-001 pre-freeze tooling
+
+Package `0.1.0-rc.2`, manifest SHA-256
+`fa430102b11770f1b66d1d26921f5eb4261ee180ff54ee377a72ae98f0a23793`.
+All package checksums matched. The supplied validator ran all A1–A11 and
+X01–X09 fixtures, with 34 operations covered and 2,077 passing assertions.
+The external non-JSON response case remains outside component validation.
+`openapi-spec-validator` 0.9.0 independently accepted the complete OAS
+3.1 document. Fixture assertions are static and do not establish service behavior.
+
+- **TypeScript** — `openapi-typescript` 7.10.1 with
+  `--default-non-nullable false` compiled under strict TypeScript. Probes
+  confirmed string IDs and decimals, nullable and omitted inputs, literal
+  result variants, conditional and idempotency headers, ETags, replay flags,
+  and typed 409/412 error bodies. The generator's default configuration
+  incorrectly made optional workout fields with defaults required.
+- **Swift and Kotlin** — OpenAPI Generator 7.18.0 rejected the document in
+  strict generation. Diagnostic generation isolated a second problem. Both
+  emitted workout types without required client ID and timestamps, and
+  represented nullable IDs as generic JSON values or `Any`. Swift
+  type-checking against the iOS 27.1 SDK also rejected an invalid regex escape
+  in the generated asset model. A Kotlin compiler probe rejected the
+  unresolved generated `AnyOfLessThanGreaterThan` import in `ResultInput0`.
+  The full Gradle attempt timed out. The candidate itself was unchanged.
+- Existing React and Swift continue to use v1 cookies and CSRF. Swift's
+  weekly-goal mutation supplies `weekly_target`. Its dynamic v1 JSON model
+  and React's v1 numeric IDs provide no evidence for v2 string-ID support.
+
+### Isolated Preview checkpoint
+
+After authorization, use an access-protected Preview with a disposable
+PostgreSQL database, synthetic identities, distinct secrets and a temporary
+probe on the same Python routing stack. Record commit, runtime and region.
+Exercise the supplied 1,000-set workout, 500-prescription plan and detail
+specimens, then test UTF-8/escaping variants around the candidate 2 MiB
+boundary. Record exact serialized byte counts, status, content type,
+response headers, request IDs, response size and elapsed time. Distinguish
+platform ingress rejection from application rejection. Verify configured
+runtime and database timeout headroom under isolated concurrent requests.
+Later authorized v2 runtime tests must verify no partial write, exact
+replay, and pagination/compact detail under those measured limits. Remove
+the probe with the Preview. Leave size-sensitive limits open until reviewed.
+
+Next checkpoint requires a reviewed backend commit and green hosted CI,
+isolated Preview approval, acceptable native mapping evidence, acknowledgement
+of this exact rc.2 by both workstreams, and explicit freeze and T1 approval.
+
 ## First implemented slice
 
 Customer API and legacy cancellation now use one atomic service and revoke only

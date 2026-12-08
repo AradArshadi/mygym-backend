@@ -96,7 +96,7 @@ V1_GYM_DETAIL = extend(
     shapes.PUBLIC_CARD, **shapes.GYM_DETAILS,
     trainers=array(object_schema(id=INTEGER, name=TEXT, specialties=array(TEXT), bio=TEXT, hourly_rate=shapes.nullable(shapes.MONEY), is_available=BOOL)),
     reviews=array(extend(shapes.REVIEW, user=TEXT, is_mine=BOOL)),
-    popular_times=object_schema(days=INTEGER, hours=array(shapes.HOUR)),
+    popular_times=object_schema(days=INTEGER, hours={**array(shapes.HOUR), 'minItems': 24, 'maxItems': 24}),
 )
 FITNESS = object_schema(
     **fields(INTEGER, 'weekly_target week_count active_days_this_week total_workouts total_minutes weekly_streak progress_percent'),

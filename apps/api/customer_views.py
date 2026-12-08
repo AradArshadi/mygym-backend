@@ -1,5 +1,4 @@
 from django.contrib.auth import authenticate, login, logout
-from django.db import IntegrityError
 from django.db.models import Avg, Count, Q
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -606,27 +605,30 @@ class GymBookingAPIView(APIView):
         except Gym.DoesNotExist:
             return Response({'detail': 'Gym not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-        booking_datetime = normalize_booking_datetime(request.data.get('booking_datetime'))
+        raw_datetime = request.data.get('booking_datetime')
+        try:
+            booking_datetime = normalize_booking_datetime(raw_datetime) if isinstance(raw_datetime, str) else None
+        except (ValueError, OverflowError):
+            booking_datetime = None
         if not booking_datetime or booking_datetime <= timezone.now():
             return Response({'detail': 'Choose a future date and time.'}, status=status.HTTP_400_BAD_REQUEST)
 
         plan = None
         plan_id = request.data.get('plan')
-        if plan_id:
+        if plan_id not in (None, ''):
             try:
+                plan_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(plan_id)
                 plan = MembershipPlan.objects.get(id=plan_id, gym=gym)
-            except MembershipPlan.DoesNotExist:
+            except (serializers.ValidationError, MembershipPlan.DoesNotExist):
                 return Response({'detail': 'Selected plan is not available for this gym.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            booking = Booking.objects.create(
-                customer=request.user,
-                gym=gym,
-                booking_datetime=booking_datetime,
-                customer_note=str(request.data.get('customer_note', '')).strip(),
-                plan=plan,
-            )
-        except IntegrityError:
+        booking, created = Booking.objects.get_or_create(
+            customer=request.user,
+            gym=gym,
+            booking_datetime=booking_datetime,
+            defaults={'customer_note': str(request.data.get('customer_note', '')).strip(), 'plan': plan},
+        )
+        if not created:
             return Response({'detail': 'You already have a booking request for this gym at this time.'}, status=status.HTTP_409_CONFLICT)
 
         send_booking_created_to_owner(booking, actor=request.user, request=request)
@@ -652,17 +654,16 @@ class GymReviewAPIView(APIView):
         except Gym.DoesNotExist:
             return Response({'detail': 'Gym not found.'}, status=status.HTTP_404_NOT_FOUND)
         try:
-            rating = int(request.data.get('rating'))
-        except (TypeError, ValueError):
+            rating = serializers.IntegerField(min_value=1, max_value=5).run_validation(request.data.get('rating'))
+        except serializers.ValidationError:
             return Response({'detail': 'Choose a rating between 1 and 5.'}, status=status.HTTP_400_BAD_REQUEST)
         comment = str(request.data.get('comment', '')).strip()
-        if rating < 1 or rating > 5:
-            return Response({'detail': 'Rating must be between 1 and 5.'}, status=status.HTTP_400_BAD_REQUEST)
         if len(comment) < 10:
             return Response({'detail': 'Please write at least 10 characters.'}, status=status.HTTP_400_BAD_REQUEST)
-        try:
-            review = Review.objects.create(user=request.user, gym=gym, rating=rating, comment=comment)
-        except IntegrityError:
+        review, created = Review.objects.get_or_create(
+            user=request.user, gym=gym, defaults={'rating': rating, 'comment': comment},
+        )
+        if not created:
             return Response({'detail': 'You already reviewed this gym.'}, status=status.HTTP_409_CONFLICT)
         send_review_notice_to_owner(review, actor=request.user, request=request)
         return Response({

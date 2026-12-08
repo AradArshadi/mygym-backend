@@ -139,9 +139,10 @@ class NativeWorkoutGoalTests(TestCase):
         self.assertEqual(self.goal.weekly_target, 14)
 
     def test_invalid_weekly_goals_do_not_change_the_saved_goal(self):
-        for value in [0, -1, 15, 2.5, True, None, 'invalid']:
-            with self.subTest(value=value):
-                response = self.patch({'weekly_target': value})
+        invalid = [{}, *[{'weekly_target': value} for value in (0, -1, 15, 2.5, True, None, 'invalid')]]
+        for payload in invalid:
+            with self.subTest(payload=payload):
+                response = self.patch(payload)
                 self.assertEqual(response.status_code, 400, response.content)
                 self.goal.refresh_from_db()
                 self.assertEqual(self.goal.weekly_target, 3)

@@ -117,7 +117,8 @@ class ExploreContractTests(TestCase):
         self.api.force_authenticate(self.customer)
         url = '/api/v1/gyms/gym/bookings/'
         future = (timezone.now() + timedelta(days=1)).isoformat()
-        for data in [{'booking_datetime': 'bad'}, {'booking_datetime': timezone.now().isoformat()},
+        for data in [{'booking_datetime': 'bad'}, {'booking_datetime': '2099-02-30T12:00:00'},
+                     {'booking_datetime': 42}, {'booking_datetime': timezone.now().isoformat()},
                      *[{'booking_datetime': future, 'plan': plan} for plan in [self.foreign.pk, 'bad', [], 0, True]]]:
             with self.subTest(data=data):
                 self.assertEqual(self.api.post(url, data, format='json').status_code, 400)
@@ -127,19 +128,19 @@ class ExploreContractTests(TestCase):
     def test_schema_documents_scoped_operations(self):
         schema = SchemaGenerator().get_schema(public=True)
         paths = schema['paths']
-        components = schema['components']['schemas']
-        hours = components['PopularTimes']['properties']['hours']
-        self.assertEqual((hours['minItems'], hours['maxItems']), (24, 24))
-        self.assertTrue(components['GymDetail']['properties']['latitude']['nullable'])
         moderation = paths['/api/v1/operations/bookings/{booking_id}/']['post']
         self.assertIn('403', moderation['responses'])
-        self.assertIn('BookingOperationResult', components)
+        moderation_body = moderation['responses']['200']['content']['application/json']['schema']
+        self.assertEqual(set(moderation_body['required']), {'ok', 'changed', 'booking'})
         detail = paths['/api/v1/gyms/{slug}/']['get']
         self.assertIn({}, detail['security'])
-        self.assertIn('content', detail['responses']['200'])
+        fields = detail['responses']['200']['content']['application/json']['schema']['properties']
+        hours = fields['popular_times']['properties']['hours']
+        self.assertEqual((hours['minItems'], hours['maxItems']), (24, 24))
+        self.assertTrue(fields['latitude']['nullable'])
         for suffix in ['bookings', 'reviews']:
             post = paths[f'/api/v1/gyms/{{slug}}/{suffix}/']['post']
             self.assertIn('requestBody', post)
             self.assertIn('201', post['responses'])
             self.assertIn('409', post['responses'])
-            self.assertIn('CSRF', post['description'])
+            self.assertTrue(any(parameter['name'] == 'X-CSRFToken' for parameter in post['parameters']))

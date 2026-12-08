@@ -4579,13 +4579,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedWorkoutGoalInput'
+              $ref: '#/components/schemas/WorkoutGoalInput'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedWorkoutGoalInput'
+              $ref: '#/components/schemas/WorkoutGoalInput'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedWorkoutGoalInput'
+              $ref: '#/components/schemas/WorkoutGoalInput'
+        required: true
       security:
       - basicAuth: []
       - cookieAuth: []
@@ -7665,6 +7666,8 @@ paths:
                           - trend
                           - is_peak
                           - show_label
+                        minItems: 24
+                        maxItems: 24
                     required:
                     - days
                     - hours
@@ -11088,13 +11091,6 @@ components:
           type: string
           default: myGym API email probe
           maxLength: 160
-    PatchedWorkoutGoalInput:
-      type: object
-      properties:
-        weekly_target:
-          type: integer
-          maximum: 14
-          minimum: 1
     RoleEnum:
       enum:
       - CUSTOMER
@@ -11271,9 +11267,8 @@ components:
           maxLength: 80
         duration_minutes:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         logged_at:
           type: string
           format: date-time

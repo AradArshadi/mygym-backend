@@ -63,6 +63,8 @@ class EmailProbeRequestSerializer(serializers.Serializer):
 
 
 class WorkoutLogSerializer(serializers.ModelSerializer):
+    duration_minutes = serializers.IntegerField(min_value=0, max_value=2**31 - 1, required=False)
+
     class Meta:
         model = WorkoutLog
         fields = ['id', 'title', 'workout_type', 'duration_minutes', 'logged_at', 'notes', 'source', 'created_at']
