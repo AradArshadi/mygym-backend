@@ -277,3 +277,27 @@ and commission snapshots, separate payment/fulfillment state, idempotent
 verification and recorded refunds/settlements. Provider-specific integration and
 live charging remain later release gates, after the merchant arrangement and
 gateway are selected.
+
+## T3 recovery checkpoint
+
+- The nested backend checkout recovered T1 `55cac5a` and T2 `aa160d6`. The latter has the same tree as the recovered `main` commit `f9b8b77`. T3 work is on `dev/t3-workout-engine`, based on `f9b8b77`.
+- All 34 JCC-001 rc.2 package checksums matched. Weighted T2 prescription inputs follow the OpenAPI requirement of exactly three decimal places. T3 actual load remains nullable, separately from a zero load.
+- Recovered baseline checks and migration drift passed. The full PostgreSQL regression passed 169 tests and the three dedicated PostgreSQL suites passed 16 tests. SQLite collected 169, passed 153 and skipped 16 PostgreSQL-only tests.
+- T3 persistence starts with `fitness/0003_completed_activity_foundation.py`. No T3 routes are mounted. Transport, historical reference checks, canonical dual writes, backfill, reconciliation, and T3 concurrency acceptance are open.
+- After model changes PostgreSQL passed 171 tests, SQLite passed 155 with 16 skips, migration drift was clean, and disposable PostgreSQL apply/rollback/reapply returned 0. Strict v1 OpenAPI generation returned 0 and the tracked v1 artifact is unchanged.
+- `reconcile_legacy_activity --writers-paused --batch-size 250 --after-pk 0` is a local rehearsal command. It accepts only disposable loopback PostgreSQL test databases, reports a checkpoint and source checksum, and fails on inconsistent links. A two-row PostgreSQL rehearsal resumed at the checkpoint and replayed the first batch with the same digest and no duplicate. Unknown historical provenance remains `UNCLASSIFIED`. Production classification and the live writer bridge remain open.
+
+### Legacy fitness paths to reconcile before cutover
+
+| Path | Current behavior |
+| --- | --- |
+| `api/views.py`, `api/serializers.py`, both REST URL mounts | User-scoped list and create. The serializer assigns MANUAL. |
+| `fitness/views.py` and `fitness/forms.py` | HTML manual write, recent workouts and history. |
+| `fitness/admin.py` | Registered model supports Django admin add, change, delete and bulk deletion. |
+| `analytics/demo_seed.py` and reachable demo tools | Creates and deletes demo workout rows by fixture provenance. |
+| `WorkoutLog.user` | Account deletion can cascade to logged workouts. |
+| `fitness/services.py`, `api/customer_views.py`, compatibility `api/react_views.py` | Workout and minute aggregates, calendar, goal/streak inputs and profile data. |
+| `fitness/management/commands/debug_workout_activity.py` and recovery scripts | Diagnostic reads and isolated synthetic fixture writes. |
+| `bookings/services.py` | Completing attendance keeps its own records and does not create WorkoutLog rows. |
+
+Keep v1 reads authoritative while closing these paths. Before any legacy backfill, either pause writers in the isolated rehearsal or implement the transactional bridge for surviving production writers, including admin and demo behavior. Backfill by source PK with exact link and checksum reconciliation. Never infer fitness activity from attendance.

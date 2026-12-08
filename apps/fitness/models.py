@@ -2,6 +2,11 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from .execution_models import (  # noqa: F401
+    ActivityMetric, ActivityRecord, ExerciseMovement, ExerciseResult,
+    LegacyActivityLink, ManualActivity, MetricDefinition, WorkoutExecution,
+)
+
 
 class WorkoutGoal(models.Model):
     """A simple weekly consistency goal for a customer.
