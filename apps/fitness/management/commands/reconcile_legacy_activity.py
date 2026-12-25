@@ -6,7 +6,9 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
 from apps.accounts.models import AthletePreference
-from apps.fitness.models import ActivityRecord, LegacyActivityLink, WorkoutLog
+from apps.analytics.demo_seed import DEMO_USERNAME_PREFIX, DEMO_WORKOUT_NOTE, DEMO_WORKOUT_SOURCE
+from apps.fitness.legacy_bridge import EVIDENCE, legacy_fields, link_legacy
+from apps.fitness.models import LegacyActivityLink, WorkoutLog
 
 
 class Command(BaseCommand):
@@ -30,7 +32,10 @@ class Command(BaseCommand):
         if after < 0 or not 1 <= size <= 1000:
             raise CommandError('Use a nonnegative checkpoint and batch size 1–1000.')
 
-        candidates = list(WorkoutLog.objects.filter(pk__gt=after).order_by('pk').values_list('pk', 'user_id')[:size])
+        eligible = WorkoutLog.objects.filter(pk__gt=after).exclude(
+            user__username__startswith=DEMO_USERNAME_PREFIX, notes=DEMO_WORKOUT_NOTE, source=DEMO_WORKOUT_SOURCE,
+        )
+        candidates = list(eligible.order_by('pk').values_list('pk', 'user_id')[:size])
         checksum = hashlib.sha256()
         created = 0
         for pk, owner_id in candidates:
@@ -41,21 +46,15 @@ class Command(BaseCommand):
                 workout = WorkoutLog.objects.select_for_update().filter(pk=pk, user_id=owner_id).first()
                 if workout is None:
                     raise CommandError(f'Legacy row {pk} disappeared or changed owner during rehearsal.')
-                expected = {
-                    'owner_id': owner_id, 'source': 'LEGACY', 'start_at': workout.logged_at,
-                    'duration_seconds': workout.duration_minutes * 60, 'title': workout.title,
-                    'notes': workout.notes, 'precision': 'LEGACY_MINUTES',
-                    'timestamp_basis': 'LEGACY_RECORDED_AT', 'sport_id': None,
-                    'inclusion': 'UNCLASSIFIED',
-                }
                 link = LegacyActivityLink.objects.select_related('activity').filter(workout_log=workout).first()
                 if link is None:
-                    activity = ActivityRecord.objects.create(**expected)
-                    LegacyActivityLink.objects.create(activity=activity, workout_log=workout, evidence_code='LEGACY_UNVERIFIED')
+                    link_legacy(workout)
                     created += 1
                 elif link.activity.source != 'LEGACY':
                     self._verify_projection(link.activity, workout)
-                elif any(getattr(link.activity, key) != value for key, value in expected.items()):
+                elif link.evidence_code not in EVIDENCE or any(
+                    getattr(link.activity, key) != value for key, value in legacy_fields(workout, link.evidence_code).items()
+                ):
                     raise CommandError(f'Canonical data differs for legacy row {pk}. Review its provenance before retry.')
                 checksum.update(json.dumps([
                     str(pk), str(owner_id), workout.logged_at.isoformat(), workout.duration_minutes,

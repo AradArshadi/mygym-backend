@@ -278,14 +278,37 @@ verification and recorded refunds/settlements. Provider-specific integration and
 live charging remain later release gates, after the merchant arrangement and
 gateway are selected.
 
-## T3 recovery checkpoint
+## T3 workout execution and activity verification (2026-12-25)
 
-- The nested backend checkout recovered T1 `55cac5a` and T2 `aa160d6`. The latter has the same tree as the recovered `main` commit `f9b8b77`. T3 work is on `dev/t3-workout-engine`, based on `f9b8b77`.
-- All 34 JCC-001 rc.2 package checksums matched. Weighted T2 prescription inputs follow the OpenAPI requirement of exactly three decimal places. T3 actual load remains nullable, separately from a zero load.
-- Recovered baseline checks and migration drift passed. The full PostgreSQL regression passed 169 tests and the three dedicated PostgreSQL suites passed 16 tests. SQLite collected 169, passed 153 and skipped 16 PostgreSQL-only tests.
-- T3 persistence starts with `fitness/0003_completed_activity_foundation.py`. No T3 routes are mounted. Transport, historical reference checks, canonical dual writes, backfill, reconciliation, and T3 concurrency acceptance are open.
-- After model changes PostgreSQL passed 171 tests, SQLite passed 155 with 16 skips, migration drift was clean, and disposable PostgreSQL apply/rollback/reapply returned 0. Strict v1 OpenAPI generation returned 0 and the tracked v1 artifact is unchanged.
-- `reconcile_legacy_activity --writers-paused --batch-size 250 --after-pk 0` is a local rehearsal command. It accepts only disposable loopback PostgreSQL test databases, reports a checkpoint and source checksum, and fails on inconsistent links. A two-row PostgreSQL rehearsal resumed at the checkpoint and replayed the first batch with the same digest and no duplicate. Unknown historical provenance remains `UNCLASSIFIED`. Production classification and the live writer bridge remain open.
+The local working tree on `dev/t3-workout-engine` at `2b2ac4c` contains eight
+opt-in T3 routes for workout execution, manual sport activity, history,
+previous performance and legacy notes. V2 writes persist the canonical event
+and its v1 projection in one transaction. Explicit v1 REST and HTML workout
+creates have an opt-in transactional bridge. Workout-log admin writes are
+disabled when the bridge is enabled. Existing v1 readers remain authoritative.
+
+| Verification | Result |
+| --- | --- |
+| SQLite regression | 159 passed, 20 PostgreSQL-only tests skipped. |
+| Disposable PostgreSQL regression | All 179 passed, including independent-connection workout and manual activity races, projection rollback and restartable reconciliation with checksum replay. |
+| PostgreSQL migration rehearsal | Clean apply, fitness rollback from 0003 to 0002, reapply and migration drift check passed on a fresh disposable database. |
+| JCC-001 rc.2 package | All 34 checksums matched. Static validation ran 2,077 assertions with zero failures. The proposed OpenAPI 3.1 document and local v2 profile passed document schema validation. |
+| API artifacts | Strict v1 generation matched the tracked artifact after explicitly preserving v1 route tags. Local v2 generation matched the tracked profile of 25 implemented operations. |
+
+The PostgreSQL CI database uses the `t3_` prefix required by the reconciliation
+command's disposable-database guard. The first local run using a generic
+database name failed that guard. The corrected configuration passed the full suite.
+
+The reconciliation command runs with writers paused against a disposable
+loopback PostgreSQL test database, returns a source checksum and restart
+checkpoint, and checks already-linked rows before continuing. Unknown provenance
+remains `UNCLASSIFIED`. Verified analytics demo fixtures are excluded by their
+combined owner namespace, source and fixture note. The PostgreSQL test exercises
+a small synthetic source set. Representative historical snapshot migration,
+full per-user and per-source reconciliation, shadow totals, and cutover with
+all surviving writers still need evidence. Hosted CI and actual ingress limits
+remain unverified. Keep canonical cutover gated pending those checks.
+
 
 ### Legacy fitness paths to reconcile before cutover
 

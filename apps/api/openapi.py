@@ -264,6 +264,11 @@ class MyGymSchema(AutoSchema):
     def contract(self):
         return route_contract(type(self.view).__name__, self.method, self.path)
 
+    def get_tags(self):
+        if self.path.startswith('/api/v1/'):
+            return ['v1']
+        return super().get_tags()
+
     def get_operation_id(self):
         path = re.sub(r'\{(\w+)\}', r'by_\1', self.path)
         return '_'.join([self.method.lower(), *path.strip('/').split('/')]).replace('-', '_')

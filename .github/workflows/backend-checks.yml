@@ -16,13 +16,13 @@ jobs:
       postgres:
         image: postgres:18
         env:
-          POSTGRES_DB: phase0_ci
+          POSTGRES_DB: t3_phase0_ci
           POSTGRES_USER: phase0
           POSTGRES_PASSWORD: phase0-ci-only
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U phase0 -d phase0_ci"
+          --health-cmd "pg_isready -U phase0 -d t3_phase0_ci"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -82,12 +82,12 @@ jobs:
           ENVIRONMENT: production
           DEBUG: "False"
           ALLOWED_HOSTS: mygym.example.invalid
-          DATABASE_URL: postgresql://phase0:phase0-ci-only@127.0.0.1:5432/phase0_ci
+          DATABASE_URL: postgresql://phase0:phase0-ci-only@127.0.0.1:5432/t3_phase0_ci
         run: python manage.py check --deploy --fail-level WARNING
 
       - name: Migrate and test disposable PostgreSQL
         env:
-          DATABASE_URL: postgresql://phase0:phase0-ci-only@127.0.0.1:5432/phase0_ci
+          DATABASE_URL: postgresql://phase0:phase0-ci-only@127.0.0.1:5432/t3_phase0_ci
           USE_SQLITE_FOR_TESTS: "False"
         run: |
           python manage.py migrate --noinput

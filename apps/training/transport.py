@@ -88,11 +88,14 @@ def _invalid_constant(value):
     raise ValueError('Non-finite JSON number.')
 
 
-def _safe_text(value):
+def _safe_text(value, *, allow_notes=False):
     if isinstance(value, str):
         return not any(category(char) in {'Cc', 'Cs'} for char in value)
     if isinstance(value, dict):
-        return all(_safe_text(key) and _safe_text(item) for key, item in value.items())
+        return all(_safe_text(key) and _safe_text(
+            item.replace('\n', '').replace('\t', '')
+            if allow_notes and key == 'notes' and isinstance(item, str) else item
+        ) for key, item in value.items())
     if isinstance(value, list):
         return all(map(_safe_text, value))
     return True
@@ -109,7 +112,7 @@ def _json(request, operation):
         if len(raw) > BODY_LIMIT:
             raise RequestDataTooBig
         body = json.loads(raw.decode('utf-8'), object_pairs_hook=_pairs, parse_constant=_invalid_constant)
-        if not _safe_text(body):
+        if not _safe_text(body, allow_notes=operation in {'create_workout', 'create_manual_activity'}):
             raise ValueError('Invalid text characters.')
     except RequestDataTooBig as error:
         raise ContractError(413, 'payload_too_large', 'Request exceeds the local application body limit.') from error
@@ -146,7 +149,7 @@ def account_read(actor_id):
     return preference
 
 
-def endpoint(read=None, write=None, *, write_method=None):
+def endpoint(read=None, write=None, *, write_method=None, feature='T2_TRAINING_PLANS_ENABLED'):
     operations = {}
     if read:
         operations['get'] = read.__name__
@@ -156,7 +159,7 @@ def endpoint(read=None, write=None, *, write_method=None):
     @no_append_slash
     @csrf_exempt
     def view(request, **path):
-        if not settings.T2_TRAINING_PLANS_ENABLED:
+        if not getattr(settings, feature):
             raise Http404
         request_id = str(uuid4())
         try:

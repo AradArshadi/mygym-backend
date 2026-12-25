@@ -368,3 +368,5 @@ if IS_VERCEL:
 # Local T1 pilot. Enable only in an explicitly configured non-production environment.
 T1_CATALOGUE_ENABLED = not IS_PRODUCTION and config('T1_CATALOGUE_ENABLED', default=False, cast=bool)
 T2_TRAINING_PLANS_ENABLED = T1_CATALOGUE_ENABLED and config('T2_TRAINING_PLANS_ENABLED', default=False, cast=bool)
+T3_ACTIVITY_ENABLED = T2_TRAINING_PLANS_ENABLED and config('T3_ACTIVITY_ENABLED', default=False, cast=bool)
+T3_LEGACY_DUAL_WRITE_ENABLED = T3_ACTIVITY_ENABLED and config('T3_LEGACY_DUAL_WRITE_ENABLED', default=False, cast=bool)

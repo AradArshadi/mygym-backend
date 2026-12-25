@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.fitness.models import WorkoutLog
+from apps.fitness.legacy_bridge import LegacyWriteBlocked, save_explicit_workout
 from apps.analytics.demo_seed import TRAFFIC_PROFILES
 
 
@@ -72,8 +73,8 @@ class WorkoutLogSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         request = self.context['request']
-        return WorkoutLog.objects.create(
-            user=request.user,
-            source=WorkoutLog.Source.MANUAL,
-            **validated_data,
-        )
+        workout = WorkoutLog(user=request.user, source=WorkoutLog.Source.MANUAL, **validated_data)
+        try:
+            return save_explicit_workout(workout)
+        except LegacyWriteBlocked as error:
+            raise serializers.ValidationError('Workout writes are unavailable for this account.') from error

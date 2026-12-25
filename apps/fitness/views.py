@@ -11,6 +11,7 @@ from apps.reviews.models import Favorite, Review
 from apps.systemlogs.services import log_event
 
 from .forms import ProfileUpdateForm, WorkoutGoalForm, WorkoutLogForm
+from .legacy_bridge import LegacyWriteBlocked, save_explicit_workout
 from .models import WorkoutLog
 from .services import fitness_summary, get_or_create_goal, normalize_activity_days
 
@@ -81,7 +82,11 @@ def log_workout(request):
             workout = form.save(commit=False)
             workout.user = request.user
             workout.source = WorkoutLog.Source.MANUAL
-            workout.save()
+            try:
+                save_explicit_workout(workout)
+            except LegacyWriteBlocked:
+                messages.error(request, 'Workout writes are unavailable for this account.')
+                return redirect(request.path)
             log_event(
                 level='INFO',
                 category='SYSTEM',
