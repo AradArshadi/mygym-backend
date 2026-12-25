@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db.models import Q
 
 from apps.api.v2 import invalid, utc_timestamp, wire_id
@@ -7,6 +8,7 @@ from apps.training.transport import client_uuid, conflict
 
 from . import activity_services as activity
 from .models import ExerciseMovement, ExerciseResult, WorkoutExecution
+from .scheduling import find_schedule, update_schedule
 
 
 ATTRIBUTION = ('exercise_id', 'exercise_position', 'prescription_id', 'replaces_prescription_id', 'catalog_revision', 'schema')
@@ -44,8 +46,6 @@ def normalize_workout(body):
 
 def plan_day(owner, body):
     version_id, day_id = body['plan_version_id'], body['training_day_id']
-    if body['scheduled_training_id'] is not None:
-        raise conflict('invalid_state', 'Scheduled training is not available.')
     if (version_id is None) != (day_id is None):
         raise conflict('reference_mismatch', 'Select both a published version and its training day.')
     if version_id is None:
@@ -108,12 +108,22 @@ def workout_write(owner, target, tag, body):
         if not 1 <= seconds <= 86400 or any(row['metrics'].get('hold_seconds', 0) > int(seconds) for row in body['results']):
             raise invalid('Invalid workout duration or hold duration.')
         activity.ensure_not_future(end, 0)
-        version, day = plan_day(owner, body)
+        schedule = None
+        if body['scheduled_training_id'] is None:
+            version, day = plan_day(owner, body)
+        else:
+            if not settings.T4_SCHEDULING_ENABLED:
+                raise conflict('invalid_state', 'Scheduled training is not available.')
+            schedule = find_schedule(owner, body['scheduled_training_id'])
+            if (schedule.status != 'PLANNED' or str(schedule.plan_version_id) != body['plan_version_id']
+                    or str(schedule.training_day_id) != body['training_day_id']):
+                raise conflict('schedule_conflict', 'This occurrence cannot accept the submitted completion.')
+            version, day = schedule.plan_version, schedule.training_day
         sport = activity.locate(Sport.objects.all(), slug='strength')
         execution = WorkoutExecution.objects.create(
             owner_id=owner, sport=sport, client_id=body['client_id'], plan_version=version, training_day=day,
             started_at=start, ended_at=end, elapsed_seconds=int(seconds), notes=body['notes'],
-            title=version.title if version else 'Workout', create_fingerprint=digest,
+            title=version.title if version else 'Workout', create_fingerprint=digest, scheduled_training=schedule,
         )
         movements, results = {}, []
         for row in body['results']:
@@ -129,6 +139,8 @@ def workout_write(owner, target, tag, body):
             owner=owner, sport=sport, start=start, duration=int(seconds), title=execution.title, notes=execution.notes,
             source='EXECUTION', execution=execution, timestamp_basis='ACTUAL_START',
         )
+        if schedule is not None:
+            update_schedule(schedule, {'status': 'COMPLETED', 'effective_execution': execution})
     mappings = [{'id': str(pk), 'client_id': str(uuid)} for pk, uuid in
                 execution.results.order_by('movement__position', 'set_number').values_list('pk', 'client_id')]
     return status, {**workout_summary(execution), 'result_id_map': mappings}, {
@@ -145,7 +157,8 @@ def workout_summary(execution):
         'started_at': utc_timestamp(execution.started_at), 'ended_at': utc_timestamp(execution.ended_at),
         'duration_seconds': execution.elapsed_seconds, 'title': execution.title,
         'plan_version_id': wire_id(execution.plan_version_id), 'training_day_id': wire_id(execution.training_day_id),
-        'scheduled_training_id': None, 'activity_id': str(record.pk), 'legacy_workout_id': str(record.legacy_link.workout_log_id),
+        'scheduled_training_id': wire_id(execution.scheduled_training_id), 'activity_id': str(record.pk),
+        'legacy_workout_id': str(record.legacy_link.workout_log_id),
         'result_count': result_count, 'movement_count': movement_count,
         **activity.effective_fields(record), 'state': 'COMPLETED' if record.state == 'RECORDED' else record.state,
     }

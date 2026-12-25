@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: myGym v2 — Local T1, T2 and T3 API
+  title: myGym v2 — Local T1 through T4 API
   version: 0.1.0-rc.1
   description: Implemented operation subset of the JCC-001 0.1.0-rc.2 package. Routes
     require opt-in local settings. Payload and infrastructure limits remain provisional.
@@ -41,7 +41,7 @@ paths:
                 const: private, no-store
               required: true
             ETag:
-              schema: &id009
+              schema: &id004
                 $ref: '#/components/schemas/StrongETag'
               required: true
         '400':
@@ -138,6 +138,225 @@ paths:
             Retry-After:
               schema: *id003
               required: true
+    patch:
+      operationId: patch_preferences
+      summary: patch preferences
+      description: Online conditional absolute timezone update; no device auto change.
+        Goal uses v1 route.
+      tags:
+      - account
+      security:
+      - sessionCookie: []
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: &id009
+          $ref: '#/components/schemas/ClientUuid'
+      - name: X-Data-Generation
+        in: header
+        required: true
+        schema: &id010
+          $ref: '#/components/schemas/CanonicalUuid'
+      - name: X-CSRFToken
+        in: header
+        required: true
+        schema: &id011
+          type: string
+          minLength: 1
+          maxLength: 256
+      - name: If-Match
+        in: header
+        required: true
+        schema: *id004
+      responses:
+        '200':
+          description: Successful read or mutation; see contract rules.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            ETag:
+              schema: *id004
+              required: true
+            Idempotency-Replayed:
+              schema: &id012
+                const: 'true'
+              required: false
+        '400':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '401':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '403':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error403'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '404':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '409':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error409'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '412':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error412'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '413':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error413'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '415':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error415'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '428':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error428'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '429':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error429'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            Retry-After:
+              schema: *id003
+              required: true
+        '503':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error503'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            Retry-After:
+              schema: *id003
+              required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferencesPatch'
+        x-candidate-max-decoded-bytes: 2097152
   /api/v2/catalog/revision/:
     get:
       operationId: get_catalog_revision
@@ -263,13 +482,13 @@ paths:
       security:
       - sessionCookie: []
       parameters:
-      - &id004
+      - &id005
         name: catalog_revision
         in: query
         required: false
-        schema: &id007
+        schema: &id008
           $ref: '#/components/schemas/Id'
-      - &id005
+      - &id006
         name: limit
         in: query
         required: false
@@ -278,7 +497,7 @@ paths:
           minimum: 1
           maximum: 50
           default: 20
-      - &id006
+      - &id007
         name: cursor
         in: query
         required: false
@@ -415,9 +634,9 @@ paths:
       security:
       - sessionCookie: []
       parameters:
-      - *id004
       - *id005
       - *id006
+      - *id007
       responses:
         '200':
           description: Successful read or mutation; see contract rules.
@@ -547,9 +766,9 @@ paths:
       security:
       - sessionCookie: []
       parameters:
-      - *id004
       - *id005
       - *id006
+      - *id007
       responses:
         '200':
           description: Successful read or mutation; see contract rules.
@@ -679,9 +898,9 @@ paths:
       security:
       - sessionCookie: []
       parameters:
-      - *id004
       - *id005
       - *id006
+      - *id007
       - name: q
         in: query
         required: false
@@ -692,14 +911,14 @@ paths:
       - name: sport
         in: query
         required: false
-        schema: &id075
+        schema: &id080
           $ref: '#/components/schemas/Slug'
       - name: muscle
         in: query
         required: false
         schema:
           type: array
-          items: *id007
+          items: *id008
           minItems: 1
           maxItems: 20
         style: form
@@ -709,7 +928,7 @@ paths:
         required: false
         schema:
           type: array
-          items: *id007
+          items: *id008
           minItems: 1
           maxItems: 20
         style: form
@@ -853,15 +1072,15 @@ paths:
       - name: id
         in: path
         required: true
-        schema: *id007
+        schema: *id008
       - name: catalog_revision
         in: query
         required: false
-        schema: *id007
+        schema: *id008
       - name: exercise_revision_id
         in: query
         required: false
-        schema: *id007
+        schema: *id008
       responses:
         '200':
           description: Successful read or mutation; see contract rules.
@@ -994,7 +1213,7 @@ paths:
       - name: id
         in: path
         required: true
-        schema: *id007
+        schema: *id008
       - name: schema
         in: query
         required: true
@@ -1128,12 +1347,11 @@ paths:
         name: client_id
         in: query
         required: false
-        schema: &id008
-          $ref: '#/components/schemas/ClientUuid'
+        schema: *id009
         description: Exact retained owned identity, no other filters/cursor; limit
           omitted or 1.
-      - *id005
       - *id006
+      - *id007
       - name: archived
         in: query
         required: false
@@ -1256,19 +1474,15 @@ paths:
       - name: Idempotency-Key
         in: header
         required: true
-        schema: *id008
+        schema: *id009
       - name: X-Data-Generation
         in: header
         required: true
-        schema: &id010
-          $ref: '#/components/schemas/CanonicalUuid'
+        schema: *id010
       - name: X-CSRFToken
         in: header
         required: true
-        schema: &id011
-          type: string
-          minLength: 1
-          maxLength: 256
+        schema: *id011
       responses:
         '201':
           description: New resource committed
@@ -1291,11 +1505,10 @@ paths:
                 pattern: ^/api/v2/.+/$
               required: true
             ETag:
-              schema: *id009
+              schema: *id004
               required: true
             Idempotency-Replayed:
-              schema: &id012
-                const: 'true'
+              schema: *id012
               required: false
         '200':
           description: 'Alternate key, same retained create UUID/content: current
@@ -1482,7 +1695,7 @@ paths:
       - name: id
         in: path
         required: true
-        schema: *id007
+        schema: *id008
       responses:
         '200':
           description: Successful read or mutation; see contract rules.
@@ -1498,7 +1711,7 @@ paths:
               schema: *id002
               required: true
             ETag:
-              schema: *id009
+              schema: *id004
               required: true
         '400':
           description: Proposed application error; code determines handling. Ingress
@@ -1602,11 +1815,11 @@ paths:
       - name: id
         in: path
         required: true
-        schema: *id007
+        schema: *id008
       - name: Idempotency-Key
         in: header
         required: true
-        schema: *id008
+        schema: *id009
       - name: X-Data-Generation
         in: header
         required: true
@@ -1618,7 +1831,7 @@ paths:
       - name: If-Match
         in: header
         required: true
-        schema: *id009
+        schema: *id004
       responses:
         '200':
           description: Successful read or mutation; see contract rules.
@@ -1634,7 +1847,7 @@ paths:
               schema: *id002
               required: true
             ETag:
-              schema: *id009
+              schema: *id004
               required: true
             Idempotency-Replayed:
               schema: *id012
@@ -1819,10 +2032,10 @@ paths:
       - name: id
         in: path
         required: true
-        schema: *id007
+        schema: *id008
       - *id013
-      - *id005
       - *id006
+      - *id007
       - name: state
         in: query
         required: false
@@ -1948,11 +2161,11 @@ paths:
       - name: id
         in: path
         required: true
-        schema: *id007
+        schema: *id008
       - name: Idempotency-Key
         in: header
         required: true
-        schema: *id008
+        schema: *id009
       - name: X-Data-Generation
         in: header
         required: true
@@ -1964,7 +2177,7 @@ paths:
       - name: If-Match
         in: header
         required: true
-        schema: *id009
+        schema: *id004
       responses:
         '201':
           description: New resource committed
@@ -1983,10 +2196,10 @@ paths:
               schema: *id014
               required: true
             ETag:
-              schema: *id009
+              schema: *id004
               required: true
             X-Parent-ETag:
-              schema: *id009
+              schema: *id004
               required: true
             Idempotency-Replayed:
               schema: *id012
@@ -2207,7 +2420,7 @@ paths:
       - name: id
         in: path
         required: true
-        schema: *id007
+        schema: *id008
       responses:
         '200':
           description: Successful read or mutation; see contract rules.
@@ -2223,10 +2436,10 @@ paths:
               schema: *id002
               required: true
             ETag:
-              schema: *id009
+              schema: *id004
               required: true
             X-Parent-ETag:
-              schema: *id009
+              schema: *id004
               required: true
         '400':
           description: Proposed application error; code determines handling. Ingress
@@ -2330,11 +2543,11 @@ paths:
       - name: id
         in: path
         required: true
-        schema: *id007
+        schema: *id008
       - name: Idempotency-Key
         in: header
         required: true
-        schema: *id008
+        schema: *id009
       - name: X-Data-Generation
         in: header
         required: true
@@ -2346,7 +2559,7 @@ paths:
       - name: If-Match
         in: header
         required: true
-        schema: *id009
+        schema: *id004
       responses:
         '200':
           description: Successful read or mutation; see contract rules.
@@ -2362,10 +2575,10 @@ paths:
               schema: *id002
               required: true
             ETag:
-              schema: *id009
+              schema: *id004
               required: true
             X-Parent-ETag:
-              schema: *id009
+              schema: *id004
               required: true
             Idempotency-Replayed:
               schema: *id012
@@ -2550,11 +2763,11 @@ paths:
       - name: id
         in: path
         required: true
-        schema: *id007
+        schema: *id008
       - name: Idempotency-Key
         in: header
         required: true
-        schema: *id008
+        schema: *id009
       - name: X-Data-Generation
         in: header
         required: true
@@ -2566,7 +2779,7 @@ paths:
       - name: If-Match
         in: header
         required: true
-        schema: *id009
+        schema: *id004
       responses:
         '200':
           description: Successful read or mutation; see contract rules.
@@ -2582,10 +2795,10 @@ paths:
               schema: *id002
               required: true
             ETag:
-              schema: *id009
+              schema: *id004
               required: true
             X-Parent-ETag:
-              schema: *id009
+              schema: *id004
               required: true
             Idempotency-Replayed:
               schema: *id012
@@ -2770,11 +2983,11 @@ paths:
       - name: id
         in: path
         required: true
-        schema: *id007
+        schema: *id008
       - name: Idempotency-Key
         in: header
         required: true
-        schema: *id008
+        schema: *id009
       - name: X-Data-Generation
         in: header
         required: true
@@ -2786,7 +2999,7 @@ paths:
       - name: If-Match
         in: header
         required: true
-        schema: *id009
+        schema: *id004
       responses:
         '200':
           description: Successful read or mutation; see contract rules.
@@ -2802,10 +3015,10 @@ paths:
               schema: *id002
               required: true
             ETag:
-              schema: *id009
+              schema: *id004
               required: true
             X-Parent-ETag:
-              schema: *id009
+              schema: *id004
               required: true
             Idempotency-Replayed:
               schema: *id012
@@ -2989,8 +3202,8 @@ paths:
       - sessionCookie: []
       parameters:
       - *id013
-      - *id005
       - *id006
+      - *id007
       - &id017
         name: from
         in: query
@@ -3005,13 +3218,13 @@ paths:
         name: date
         in: query
         required: false
-        schema:
+        schema: &id021
           $ref: '#/components/schemas/LocalDate'
       - &id020
         name: timezone
         in: query
         required: false
-        schema: &id074
+        schema: &id022
           $ref: '#/components/schemas/IanaZone'
       responses:
         '200':
@@ -3130,7 +3343,7 @@ paths:
       - name: Idempotency-Key
         in: header
         required: true
-        schema: *id008
+        schema: *id009
       - name: X-Data-Generation
         in: header
         required: true
@@ -3341,7 +3554,7 @@ paths:
       - name: id
         in: path
         required: true
-        schema: *id007
+        schema: *id008
       responses:
         '200':
           description: Successful read or mutation; see contract rules.
@@ -3461,9 +3674,9 @@ paths:
       - name: execution_client_id
         in: query
         required: false
-        schema: *id008
-      - *id005
+        schema: *id009
       - *id006
+      - *id007
       - name: sport
         in: query
         required: false
@@ -3604,7 +3817,7 @@ paths:
       - name: Idempotency-Key
         in: header
         required: true
-        schema: *id008
+        schema: *id009
       - name: X-Data-Generation
         in: header
         required: true
@@ -3631,7 +3844,7 @@ paths:
               schema: *id014
               required: true
             ETag:
-              schema: *id009
+              schema: *id004
               required: true
             Idempotency-Replayed:
               schema: *id012
@@ -3808,6 +4021,145 @@ paths:
             schema:
               $ref: '#/components/schemas/ManualCreate'
         x-candidate-max-decoded-bytes: 2097152
+  /api/v2/activities/statistics/:
+    get:
+      operationId: get_statistics
+      summary: get statistics
+      description: ''
+      tags:
+      - activities
+      security:
+      - sessionCookie: []
+      parameters:
+      - name: start
+        in: query
+        required: true
+        schema: *id021
+      - name: end
+        in: query
+        required: true
+        schema: *id021
+      - name: timezone
+        in: query
+        required: true
+        schema: *id022
+      - name: sport
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - strength
+          - running
+          - cycling
+          - swimming
+          - tennis
+          - football
+          - other
+      responses:
+        '200':
+          description: Successful read or mutation; see contract rules.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Statistics'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '400':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '401':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '403':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error403'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '404':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '429':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error429'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            Retry-After:
+              schema: *id003
+              required: true
+        '503':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error503'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            Retry-After:
+              schema: *id003
+              required: true
   /api/v2/activities/{id}/:
     get:
       operationId: get_activity
@@ -3821,7 +4173,7 @@ paths:
       - name: id
         in: path
         required: true
-        schema: *id007
+        schema: *id008
       responses:
         '200':
           description: Successful read or mutation; see contract rules.
@@ -3837,7 +4189,7 @@ paths:
               schema: *id002
               required: true
             ETag:
-              schema: *id009
+              schema: *id004
               required: true
         '400':
           description: Proposed application error; code determines handling. Ingress
@@ -3943,7 +4295,7 @@ paths:
       - name: id
         in: path
         required: true
-        schema: *id007
+        schema: *id008
       - name: offset
         in: query
         required: false
@@ -4064,6 +4416,690 @@ paths:
             Retry-After:
               schema: *id003
               required: true
+  /api/v2/scheduled-trainings/:
+    get:
+      operationId: list_schedule
+      summary: list schedule
+      description: Normal requires start,end,timezone; exact UUID ignores dates, uses
+        account zone, includes all retained states.
+      tags:
+      - scheduled-trainings
+      security:
+      - sessionCookie: []
+      parameters:
+      - *id013
+      - *id006
+      - *id007
+      - name: start
+        in: query
+        required: false
+        schema: *id021
+      - name: end
+        in: query
+        required: false
+        schema: *id021
+      - name: timezone
+        in: query
+        required: false
+        schema: *id022
+      responses:
+        '200':
+          description: Successful read or mutation; see contract rules.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchedulePage'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '400':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '401':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '403':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error403'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '404':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '429':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error429'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            Retry-After:
+              schema: *id003
+              required: true
+        '503':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error503'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            Retry-After:
+              schema: *id003
+              required: true
+    post:
+      operationId: create_schedule
+      summary: create schedule
+      description: ''
+      tags:
+      - scheduled-trainings
+      security:
+      - sessionCookie: []
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: *id009
+      - name: X-Data-Generation
+        in: header
+        required: true
+        schema: *id010
+      - name: X-CSRFToken
+        in: header
+        required: true
+        schema: *id011
+      responses:
+        '201':
+          description: New resource committed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            Location:
+              schema: *id014
+              required: true
+            ETag:
+              schema: *id004
+              required: true
+            Idempotency-Replayed:
+              schema: *id012
+              required: false
+        '200':
+          description: 'Alternate key, same retained create UUID/content: current
+            resource, not new creation.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+          headers:
+            X-Request-ID:
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 128
+              required: true
+            Cache-Control:
+              schema:
+                const: private, no-store
+              required: true
+            Location:
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 256
+                pattern: ^/api/v2/.+/$
+              required: true
+            ETag:
+              schema:
+                $ref: '#/components/schemas/StrongETag'
+              required: true
+            Idempotency-Replayed:
+              schema:
+                const: 'true'
+              required: false
+        '400':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '401':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '403':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error403'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '404':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '409':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error409'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '413':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error413'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '415':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error415'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '429':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error429'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            Retry-After:
+              schema: *id003
+              required: true
+        '503':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error503'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            Retry-After:
+              schema: *id003
+              required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleCreate'
+        x-candidate-max-decoded-bytes: 2097152
+  /api/v2/scheduled-trainings/{id}/:
+    get:
+      operationId: get_schedule
+      summary: get schedule
+      description: Stored state only; view_date/effective_status/as_of computed on
+        list, never changes strong detail ETag at midnight.
+      tags:
+      - scheduled-trainings
+      security:
+      - sessionCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id008
+      responses:
+        '200':
+          description: Successful read or mutation; see contract rules.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            ETag:
+              schema: *id004
+              required: true
+        '400':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '401':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '403':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error403'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '404':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '429':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error429'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            Retry-After:
+              schema: *id003
+              required: true
+        '503':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error503'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            Retry-After:
+              schema: *id003
+              required: true
+    patch:
+      operationId: patch_schedule
+      summary: patch schedule
+      description: ''
+      tags:
+      - scheduled-trainings
+      security:
+      - sessionCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id008
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: *id009
+      - name: X-Data-Generation
+        in: header
+        required: true
+        schema: *id010
+      - name: X-CSRFToken
+        in: header
+        required: true
+        schema: *id011
+      - name: If-Match
+        in: header
+        required: true
+        schema: *id004
+      responses:
+        '200':
+          description: Successful read or mutation; see contract rules.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Schedule'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            ETag:
+              schema: *id004
+              required: true
+            Idempotency-Replayed:
+              schema: *id012
+              required: false
+        '400':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error400'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '401':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error401'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '403':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error403'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '404':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error404'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '409':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error409'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '412':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error412'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '413':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error413'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '415':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error415'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '428':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error428'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+        '429':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error429'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            Retry-After:
+              schema: *id003
+              required: true
+        '503':
+          description: Proposed application error; code determines handling. Ingress
+            may return non-JSON.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error503'
+          headers:
+            X-Request-ID:
+              schema: *id001
+              required: true
+            Cache-Control:
+              schema: *id002
+              required: true
+            Retry-After:
+              schema: *id003
+              required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchedulePatch'
+        x-candidate-max-decoded-bytes: 2097152
 components:
   securitySchemes:
     sessionCookie:
@@ -4115,6 +5151,11 @@ components:
       minLength: 1
       maxLength: 64
       description: Server IANA tzdb validates; aliases accepted as supplied if valid.
+    LocalTime:
+      type: string
+      minLength: 5
+      maxLength: 5
+      pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
     Slug:
       type: string
       minLength: 1
@@ -4188,10 +5229,10 @@ components:
               type: object
               additionalProperties: false
               properties:
-                current_revision: *id007
-                draft_version_id: *id007
+                current_revision: *id008
+                draft_version_id: *id008
                 draft_client_id: *id010
-                revision: &id021
+                revision: &id023
                   type: integer
                   minimum: 1
                   maximum: 9007199254740991
@@ -4239,10 +5280,10 @@ components:
               type: object
               additionalProperties: false
               properties:
-                current_revision: *id007
-                draft_version_id: *id007
+                current_revision: *id008
+                draft_version_id: *id008
                 draft_client_id: *id010
-                revision: *id021
+                revision: *id023
               required: []
             request_id:
               type: string
@@ -4288,10 +5329,10 @@ components:
               type: object
               additionalProperties: false
               properties:
-                current_revision: *id007
-                draft_version_id: *id007
+                current_revision: *id008
+                draft_version_id: *id008
                 draft_client_id: *id010
-                revision: *id021
+                revision: *id023
               required: []
             request_id:
               type: string
@@ -4336,10 +5377,10 @@ components:
               type: object
               additionalProperties: false
               properties:
-                current_revision: *id007
-                draft_version_id: *id007
+                current_revision: *id008
+                draft_version_id: *id008
                 draft_client_id: *id010
-                revision: *id021
+                revision: *id023
               required: []
             request_id:
               type: string
@@ -4394,10 +5435,10 @@ components:
               type: object
               additionalProperties: false
               properties:
-                current_revision: *id007
-                draft_version_id: *id007
+                current_revision: *id008
+                draft_version_id: *id008
                 draft_client_id: *id010
-                revision: *id021
+                revision: *id023
               required: []
             request_id:
               type: string
@@ -4442,10 +5483,10 @@ components:
               type: object
               additionalProperties: false
               properties:
-                current_revision: *id007
-                draft_version_id: *id007
+                current_revision: *id008
+                draft_version_id: *id008
                 draft_client_id: *id010
-                revision: *id021
+                revision: *id023
               required: []
             request_id:
               type: string
@@ -4490,10 +5531,10 @@ components:
               type: object
               additionalProperties: false
               properties:
-                current_revision: *id007
-                draft_version_id: *id007
+                current_revision: *id008
+                draft_version_id: *id008
                 draft_client_id: *id010
-                revision: *id021
+                revision: *id023
               required: []
             request_id:
               type: string
@@ -4538,10 +5579,10 @@ components:
               type: object
               additionalProperties: false
               properties:
-                current_revision: *id007
-                draft_version_id: *id007
+                current_revision: *id008
+                draft_version_id: *id008
                 draft_client_id: *id010
-                revision: *id021
+                revision: *id023
               required: []
             request_id:
               type: string
@@ -4586,10 +5627,10 @@ components:
               type: object
               additionalProperties: false
               properties:
-                current_revision: *id007
-                draft_version_id: *id007
+                current_revision: *id008
+                draft_version_id: *id008
                 draft_client_id: *id010
-                revision: *id021
+                revision: *id023
               required: []
             request_id:
               type: string
@@ -4634,10 +5675,10 @@ components:
               type: object
               additionalProperties: false
               properties:
-                current_revision: *id007
-                draft_version_id: *id007
+                current_revision: *id008
+                draft_version_id: *id008
                 draft_client_id: *id010
-                revision: *id021
+                revision: *id023
               required: []
             request_id:
               type: string
@@ -4683,10 +5724,10 @@ components:
               type: object
               additionalProperties: false
               properties:
-                current_revision: *id007
-                draft_version_id: *id007
+                current_revision: *id008
+                draft_version_id: *id008
                 draft_client_id: *id010
-                revision: *id021
+                revision: *id023
               required: []
             request_id:
               type: string
@@ -4704,25 +5745,25 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
-        movement_id: *id008
-        exercise_id: *id007
-        prescription_id: &id026
-          anyOf: &id022
-          - *id007
+        client_id: *id009
+        movement_id: *id009
+        exercise_id: *id008
+        prescription_id: &id028
+          anyOf: &id024
+          - *id008
           - type: 'null'
           default: null
-        replaces_prescription_id: &id027
-          anyOf: *id022
+        replaces_prescription_id: &id029
+          anyOf: *id024
           default: null
-        catalog_revision: &id028
-          anyOf: *id022
+        catalog_revision: &id030
+          anyOf: *id024
           default: null
-        exercise_position: &id024
+        exercise_position: &id026
           type: integer
           minimum: 0
           maximum: 999
-        set_number: &id025
+        set_number: &id027
           type: integer
           minimum: 1
           maximum: 1000
@@ -4738,13 +5779,13 @@ components:
               maximum: 1000
             load_kg:
               anyOf:
-              - &id041
+              - &id043
                 $ref: '#/components/schemas/DecimalInput'
               - type: 'null'
           required:
           - reps
           - load_kg
-      required: &id029
+      required: &id031
       - client_id
       - movement_id
       - exercise_id
@@ -4758,17 +5799,17 @@ components:
       properties:
         client_id: *id010
         movement_id: *id010
-        exercise_id: *id007
-        prescription_id: &id023
-          anyOf: *id022
-        replaces_prescription_id: *id023
-        catalog_revision: *id023
-        exercise_position: *id024
-        set_number: *id025
-        id: *id007
+        exercise_id: *id008
+        prescription_id: &id025
+          anyOf: *id024
+        replaces_prescription_id: *id025
+        catalog_revision: *id025
+        exercise_position: *id026
+        set_number: *id027
+        id: *id008
         schema:
           const: weighted_reps.v1
-        metrics: &id083
+        metrics: &id088
           type: object
           additionalProperties: false
           properties:
@@ -4778,7 +5819,7 @@ components:
               maximum: 1000
             load_kg:
               anyOf:
-              - &id042
+              - &id044
                 $ref: '#/components/schemas/DecimalOutput'
               - type: 'null'
           required:
@@ -4800,17 +5841,17 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
-        movement_id: *id008
-        exercise_id: *id007
-        prescription_id: *id026
-        replaces_prescription_id: *id027
-        catalog_revision: *id028
-        exercise_position: *id024
-        set_number: *id025
+        client_id: *id009
+        movement_id: *id009
+        exercise_id: *id008
+        prescription_id: *id028
+        replaces_prescription_id: *id029
+        catalog_revision: *id030
+        exercise_position: *id026
+        set_number: *id027
         schema:
           const: bodyweight_reps.v1
-        metrics: &id030
+        metrics: &id032
           type: object
           additionalProperties: false
           properties:
@@ -4820,23 +5861,23 @@ components:
               maximum: 1000
           required:
           - reps
-      required: *id029
+      required: *id031
     Result1:
       type: object
       additionalProperties: false
       properties:
         client_id: *id010
         movement_id: *id010
-        exercise_id: *id007
-        prescription_id: *id023
-        replaces_prescription_id: *id023
-        catalog_revision: *id023
-        exercise_position: *id024
-        set_number: *id025
-        id: *id007
+        exercise_id: *id008
+        prescription_id: *id025
+        replaces_prescription_id: *id025
+        catalog_revision: *id025
+        exercise_position: *id026
+        set_number: *id027
+        id: *id008
         schema:
           const: bodyweight_reps.v1
-        metrics: *id030
+        metrics: *id032
       required:
       - client_id
       - movement_id
@@ -4853,17 +5894,17 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
-        movement_id: *id008
-        exercise_id: *id007
-        prescription_id: *id026
-        replaces_prescription_id: *id027
-        catalog_revision: *id028
-        exercise_position: *id024
-        set_number: *id025
+        client_id: *id009
+        movement_id: *id009
+        exercise_id: *id008
+        prescription_id: *id028
+        replaces_prescription_id: *id029
+        catalog_revision: *id030
+        exercise_position: *id026
+        set_number: *id027
         schema:
           const: timed_hold.v1
-        metrics: &id031
+        metrics: &id033
           type: object
           additionalProperties: false
           properties:
@@ -4873,23 +5914,23 @@ components:
               maximum: 86400
           required:
           - hold_seconds
-      required: *id029
+      required: *id031
     Result2:
       type: object
       additionalProperties: false
       properties:
         client_id: *id010
         movement_id: *id010
-        exercise_id: *id007
-        prescription_id: *id023
-        replaces_prescription_id: *id023
-        catalog_revision: *id023
-        exercise_position: *id024
-        set_number: *id025
-        id: *id007
+        exercise_id: *id008
+        prescription_id: *id025
+        replaces_prescription_id: *id025
+        catalog_revision: *id025
+        exercise_position: *id026
+        set_number: *id027
+        id: *id008
         schema:
           const: timed_hold.v1
-        metrics: *id031
+        metrics: *id033
       required:
       - client_id
       - movement_id
@@ -4916,23 +5957,23 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
+        client_id: *id009
         sport:
           const: strength
         started_at: *id016
         ended_at: *id016
         plan_version_id:
-          anyOf: *id022
+          anyOf: *id024
           default: null
         training_day_id:
-          anyOf: *id022
+          anyOf: *id024
           default: null
         scheduled_training_id:
-          anyOf: *id022
+          anyOf: *id024
           default: null
         notes:
           anyOf:
-          - &id040
+          - &id042
             $ref: '#/components/schemas/Notes'
           - type: 'null'
           default: null
@@ -4954,44 +5995,44 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id: *id010
-        sport: &id033
+        sport: &id035
           const: strength
-        started_at: &id032
+        started_at: &id034
           $ref: '#/components/schemas/UtcTimestamp'
-        ended_at: *id032
-        duration_seconds: &id034
+        ended_at: *id034
+        duration_seconds: &id036
           type: integer
           minimum: 1
           maximum: 86400
-        title: &id035
+        title: &id037
           $ref: '#/components/schemas/Title'
-        plan_version_id: *id023
-        training_day_id: *id023
-        scheduled_training_id: *id023
-        activity_id: *id007
-        legacy_workout_id: *id007
-        result_count: &id036
+        plan_version_id: *id025
+        training_day_id: *id025
+        scheduled_training_id: *id025
+        activity_id: *id008
+        legacy_workout_id: *id008
+        result_count: &id038
           type: integer
           minimum: 1
           maximum: 1000
-        movement_count: &id037
+        movement_count: &id039
           type: integer
           minimum: 1
           maximum: 100
-        state: &id038
+        state: &id040
           type: string
           enum:
           - COMPLETED
           - VOIDED
           - SUPERSEDED
-        correction_id: *id023
-        replaces_activity_id: *id023
-        replacement_activity_id: *id023
-        voided_at: &id039
+        correction_id: *id025
+        replaces_activity_id: *id025
+        replacement_activity_id: *id025
+        voided_at: &id041
           anyOf:
-          - *id032
+          - *id034
           - type: 'null'
       required:
       - id
@@ -5017,33 +6058,33 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id: *id010
-        sport: *id033
-        started_at: *id032
-        ended_at: *id032
-        duration_seconds: *id034
-        title: *id035
-        plan_version_id: *id023
-        training_day_id: *id023
-        scheduled_training_id: *id023
-        activity_id: *id007
-        legacy_workout_id: *id007
-        result_count: *id036
-        movement_count: *id037
-        state: *id038
-        correction_id: *id023
-        replaces_activity_id: *id023
-        replacement_activity_id: *id023
-        voided_at: *id039
+        sport: *id035
+        started_at: *id034
+        ended_at: *id034
+        duration_seconds: *id036
+        title: *id037
+        plan_version_id: *id025
+        training_day_id: *id025
+        scheduled_training_id: *id025
+        activity_id: *id008
+        legacy_workout_id: *id008
+        result_count: *id038
+        movement_count: *id039
+        state: *id040
+        correction_id: *id025
+        replaces_activity_id: *id025
+        replacement_activity_id: *id025
+        voided_at: *id041
         result_id_map:
           type: array
-          items: &id073
+          items: &id075
             type: object
             additionalProperties: false
             properties:
               client_id: *id010
-              id: *id007
+              id: *id008
             required:
             - client_id
             - id
@@ -5074,10 +6115,10 @@ components:
       type: object
       additionalProperties: false
       properties:
-        exercise_id: *id007
-        exercise_revision_id: *id007
-        catalog_revision: *id007
-        name: *id035
+        exercise_id: *id008
+        exercise_revision_id: *id008
+        catalog_revision: *id008
+        name: *id037
         modality:
           type: string
           enum:
@@ -5103,27 +6144,27 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id: *id010
-        sport: *id033
-        started_at: *id032
-        ended_at: *id032
-        duration_seconds: *id034
-        title: *id035
-        plan_version_id: *id023
-        training_day_id: *id023
-        scheduled_training_id: *id023
-        activity_id: *id007
-        legacy_workout_id: *id007
-        result_count: *id036
-        movement_count: *id037
-        state: *id038
-        correction_id: *id023
-        replaces_activity_id: *id023
-        replacement_activity_id: *id023
-        voided_at: *id039
-        notes: *id040
-        created_at: *id032
+        sport: *id035
+        started_at: *id034
+        ended_at: *id034
+        duration_seconds: *id036
+        title: *id037
+        plan_version_id: *id025
+        training_day_id: *id025
+        scheduled_training_id: *id025
+        activity_id: *id008
+        legacy_workout_id: *id008
+        result_count: *id038
+        movement_count: *id039
+        state: *id040
+        correction_id: *id025
+        replaces_activity_id: *id025
+        replacement_activity_id: *id025
+        voided_at: *id041
+        notes: *id042
+        created_at: *id034
         results:
           type: array
           items:
@@ -5183,7 +6224,7 @@ components:
           default: null
         distance_m:
           anyOf:
-          - *id041
+          - *id043
           - type: 'null'
           default: null
       required: []
@@ -5201,16 +6242,16 @@ components:
           - type: 'null'
         distance_m:
           anyOf:
-          - *id042
+          - *id044
           - type: 'null'
         average_speed_m_per_s:
           anyOf:
-          - &id043
+          - &id045
             $ref: '#/components/schemas/DerivedDecimal'
           - type: 'null'
         pace_s_per_km:
           anyOf:
-          - *id043
+          - *id045
           - type: 'null'
       required:
       - mode
@@ -5221,7 +6262,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
+        client_id: *id009
         sport:
           const: running
         start_at: *id016
@@ -5231,12 +6272,12 @@ components:
           maximum: 604800
         title:
           anyOf:
-          - *id035
+          - *id037
           - type: 'null'
           default: null
         notes:
           anyOf:
-          - *id040
+          - *id042
           - type: 'null'
           default: null
         metrics:
@@ -5262,7 +6303,7 @@ components:
           default: null
         distance_m:
           anyOf:
-          - *id041
+          - *id043
           - type: 'null'
           default: null
       required: []
@@ -5280,11 +6321,11 @@ components:
           - type: 'null'
         distance_m:
           anyOf:
-          - *id042
+          - *id044
           - type: 'null'
         average_speed_m_per_s:
           anyOf:
-          - *id043
+          - *id045
           - type: 'null'
       required:
       - mode
@@ -5294,7 +6335,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
+        client_id: *id009
         sport:
           const: cycling
         start_at: *id016
@@ -5304,12 +6345,12 @@ components:
           maximum: 604800
         title:
           anyOf:
-          - *id035
+          - *id037
           - type: 'null'
           default: null
         notes:
           anyOf:
-          - *id040
+          - *id042
           - type: 'null'
           default: null
         metrics:
@@ -5336,7 +6377,7 @@ components:
             default: null
           pool_length_m:
             anyOf:
-            - *id041
+            - *id043
             - type: 'null'
             default: null
         required:
@@ -5352,12 +6393,12 @@ components:
             required:
             - pool_length_m
             properties:
-              pool_length_m: *id041
+              pool_length_m: *id043
         - if:
             required:
             - pool_length_m
             properties:
-              pool_length_m: *id041
+              pool_length_m: *id043
           then:
             required:
             - lengths
@@ -5373,7 +6414,7 @@ components:
             const: open_water
           distance_m:
             anyOf:
-            - *id041
+            - *id043
             - type: 'null'
             default: null
         required:
@@ -5393,11 +6434,11 @@ components:
             - type: 'null'
           pool_length_m:
             anyOf:
-            - *id042
+            - *id044
             - type: 'null'
           distance_m:
             anyOf:
-            - *id042
+            - *id044
             - type: 'null'
         required:
         - mode
@@ -5411,7 +6452,7 @@ components:
             const: open_water
           distance_m:
             anyOf:
-            - *id042
+            - *id044
             - type: 'null'
         required:
         - mode
@@ -5420,7 +6461,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
+        client_id: *id009
         sport:
           const: swimming
         start_at: *id016
@@ -5430,12 +6471,12 @@ components:
           maximum: 604800
         title:
           anyOf:
-          - *id035
+          - *id037
           - type: 'null'
           default: null
         notes:
           anyOf:
-          - *id040
+          - *id042
           - type: 'null'
           default: null
         metrics:
@@ -5500,7 +6541,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
+        client_id: *id009
         sport:
           const: tennis
         start_at: *id016
@@ -5510,12 +6551,12 @@ components:
           maximum: 604800
         title:
           anyOf:
-          - *id035
+          - *id037
           - type: 'null'
           default: null
         notes:
           anyOf:
-          - *id040
+          - *id042
           - type: 'null'
           default: null
         metrics:
@@ -5568,7 +6609,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
+        client_id: *id009
         sport:
           const: football
         start_at: *id016
@@ -5578,12 +6619,12 @@ components:
           maximum: 604800
         title:
           anyOf:
-          - *id035
+          - *id037
           - type: 'null'
           default: null
         notes:
           anyOf:
-          - *id040
+          - *id042
           - type: 'null'
           default: null
         metrics:
@@ -5594,17 +6635,17 @@ components:
       - start_at
       - duration_seconds
       - metrics
-    OtherMetricsInput: &id044
+    OtherMetricsInput: &id046
       type: object
       additionalProperties: false
       properties: {}
       required: []
-    OtherMetrics: *id044
+    OtherMetrics: *id046
     OtherCreate:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
+        client_id: *id009
         sport:
           const: other
         start_at: *id016
@@ -5612,10 +6653,10 @@ components:
           type: integer
           minimum: 1
           maximum: 604800
-        title: *id035
+        title: *id037
         notes:
           anyOf:
-          - *id040
+          - *id042
           - type: 'null'
           default: null
         metrics:
@@ -5639,15 +6680,15 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
-        client_id: &id045
+        id: *id008
+        client_id: &id047
           anyOf:
           - *id010
           - type: 'null'
-        execution_id: *id023
-        execution_client_id: *id045
-        legacy_workout_id: *id007
-        sport: &id053
+        execution_id: *id025
+        execution_client_id: *id047
+        legacy_workout_id: *id008
+        sport: &id055
           anyOf:
           - type: string
             enum:
@@ -5665,46 +6706,46 @@ components:
           - EXECUTION
           - MANUAL
           - LEGACY
-        legacy_source: &id046
+        legacy_source: &id048
           type: string
           minLength: 1
           maxLength: 30
-        inclusion: &id047
+        inclusion: &id049
           type: string
           enum:
           - EXERCISE
           - ATTENDANCE_ONLY
           - UNCLASSIFIED
-        precision: &id048
+        precision: &id050
           type: string
           enum:
           - EXACT_SECONDS
           - LEGACY_MINUTES
-        timestamp_basis: &id049
+        timestamp_basis: &id051
           type: string
           enum:
           - ACTUAL_START
           - SELF_REPORTED_START
           - LEGACY_RECORDED_AT
-        start_at: *id032
-        duration_seconds: &id050
+        start_at: *id034
+        duration_seconds: &id052
           type: integer
           minimum: 0
           maximum: 9007199254740991
-        title: &id051
+        title: &id053
           type: string
           minLength: 0
           maxLength: 160
-        state: &id052
+        state: &id054
           type: string
           enum:
           - RECORDED
           - VOIDED
           - SUPERSEDED
-        correction_id: *id023
-        replaces_activity_id: *id023
-        replacement_activity_id: *id023
-        voided_at: *id039
+        correction_id: *id025
+        replaces_activity_id: *id025
+        replacement_activity_id: *id025
+        voided_at: *id041
       required:
       - id
       - client_id
@@ -5729,33 +6770,33 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id: *id010
         execution_id:
           type: 'null'
         execution_client_id:
           type: 'null'
-        legacy_workout_id: *id007
+        legacy_workout_id: *id008
         sport:
           const: running
         source:
           const: MANUAL
-        legacy_source: *id046
-        inclusion: *id047
-        precision: *id048
-        timestamp_basis: *id049
-        start_at: *id032
-        duration_seconds: *id050
-        title: *id051
-        state: *id052
-        correction_id: *id023
-        replaces_activity_id: *id023
-        replacement_activity_id: *id023
-        voided_at: *id039
-        notes: *id040
+        legacy_source: *id048
+        inclusion: *id049
+        precision: *id050
+        timestamp_basis: *id051
+        start_at: *id034
+        duration_seconds: *id052
+        title: *id053
+        state: *id054
+        correction_id: *id025
+        replaces_activity_id: *id025
+        replacement_activity_id: *id025
+        voided_at: *id041
+        notes: *id042
         metrics:
           $ref: '#/components/schemas/RunningMetrics'
-        created_at: *id032
+        created_at: *id034
       required:
       - id
       - client_id
@@ -5783,33 +6824,33 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id: *id010
         execution_id:
           type: 'null'
         execution_client_id:
           type: 'null'
-        legacy_workout_id: *id007
+        legacy_workout_id: *id008
         sport:
           const: cycling
         source:
           const: MANUAL
-        legacy_source: *id046
-        inclusion: *id047
-        precision: *id048
-        timestamp_basis: *id049
-        start_at: *id032
-        duration_seconds: *id050
-        title: *id051
-        state: *id052
-        correction_id: *id023
-        replaces_activity_id: *id023
-        replacement_activity_id: *id023
-        voided_at: *id039
-        notes: *id040
+        legacy_source: *id048
+        inclusion: *id049
+        precision: *id050
+        timestamp_basis: *id051
+        start_at: *id034
+        duration_seconds: *id052
+        title: *id053
+        state: *id054
+        correction_id: *id025
+        replaces_activity_id: *id025
+        replacement_activity_id: *id025
+        voided_at: *id041
+        notes: *id042
         metrics:
           $ref: '#/components/schemas/CyclingMetrics'
-        created_at: *id032
+        created_at: *id034
       required:
       - id
       - client_id
@@ -5837,33 +6878,33 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id: *id010
         execution_id:
           type: 'null'
         execution_client_id:
           type: 'null'
-        legacy_workout_id: *id007
+        legacy_workout_id: *id008
         sport:
           const: swimming
         source:
           const: MANUAL
-        legacy_source: *id046
-        inclusion: *id047
-        precision: *id048
-        timestamp_basis: *id049
-        start_at: *id032
-        duration_seconds: *id050
-        title: *id051
-        state: *id052
-        correction_id: *id023
-        replaces_activity_id: *id023
-        replacement_activity_id: *id023
-        voided_at: *id039
-        notes: *id040
+        legacy_source: *id048
+        inclusion: *id049
+        precision: *id050
+        timestamp_basis: *id051
+        start_at: *id034
+        duration_seconds: *id052
+        title: *id053
+        state: *id054
+        correction_id: *id025
+        replaces_activity_id: *id025
+        replacement_activity_id: *id025
+        voided_at: *id041
+        notes: *id042
         metrics:
           $ref: '#/components/schemas/SwimmingMetrics'
-        created_at: *id032
+        created_at: *id034
       required:
       - id
       - client_id
@@ -5891,33 +6932,33 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id: *id010
         execution_id:
           type: 'null'
         execution_client_id:
           type: 'null'
-        legacy_workout_id: *id007
+        legacy_workout_id: *id008
         sport:
           const: tennis
         source:
           const: MANUAL
-        legacy_source: *id046
-        inclusion: *id047
-        precision: *id048
-        timestamp_basis: *id049
-        start_at: *id032
-        duration_seconds: *id050
-        title: *id051
-        state: *id052
-        correction_id: *id023
-        replaces_activity_id: *id023
-        replacement_activity_id: *id023
-        voided_at: *id039
-        notes: *id040
+        legacy_source: *id048
+        inclusion: *id049
+        precision: *id050
+        timestamp_basis: *id051
+        start_at: *id034
+        duration_seconds: *id052
+        title: *id053
+        state: *id054
+        correction_id: *id025
+        replaces_activity_id: *id025
+        replacement_activity_id: *id025
+        voided_at: *id041
+        notes: *id042
         metrics:
           $ref: '#/components/schemas/TennisMetrics'
-        created_at: *id032
+        created_at: *id034
       required:
       - id
       - client_id
@@ -5945,33 +6986,33 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id: *id010
         execution_id:
           type: 'null'
         execution_client_id:
           type: 'null'
-        legacy_workout_id: *id007
+        legacy_workout_id: *id008
         sport:
           const: football
         source:
           const: MANUAL
-        legacy_source: *id046
-        inclusion: *id047
-        precision: *id048
-        timestamp_basis: *id049
-        start_at: *id032
-        duration_seconds: *id050
-        title: *id051
-        state: *id052
-        correction_id: *id023
-        replaces_activity_id: *id023
-        replacement_activity_id: *id023
-        voided_at: *id039
-        notes: *id040
+        legacy_source: *id048
+        inclusion: *id049
+        precision: *id050
+        timestamp_basis: *id051
+        start_at: *id034
+        duration_seconds: *id052
+        title: *id053
+        state: *id054
+        correction_id: *id025
+        replaces_activity_id: *id025
+        replacement_activity_id: *id025
+        voided_at: *id041
+        notes: *id042
         metrics:
           $ref: '#/components/schemas/FootballMetrics'
-        created_at: *id032
+        created_at: *id034
       required:
       - id
       - client_id
@@ -5999,33 +7040,33 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id: *id010
         execution_id:
           type: 'null'
         execution_client_id:
           type: 'null'
-        legacy_workout_id: *id007
+        legacy_workout_id: *id008
         sport:
           const: other
         source:
           const: MANUAL
-        legacy_source: *id046
-        inclusion: *id047
-        precision: *id048
-        timestamp_basis: *id049
-        start_at: *id032
-        duration_seconds: *id050
-        title: *id051
-        state: *id052
-        correction_id: *id023
-        replaces_activity_id: *id023
-        replacement_activity_id: *id023
-        voided_at: *id039
-        notes: *id040
+        legacy_source: *id048
+        inclusion: *id049
+        precision: *id050
+        timestamp_basis: *id051
+        start_at: *id034
+        duration_seconds: *id052
+        title: *id053
+        state: *id054
+        correction_id: *id025
+        replaces_activity_id: *id025
+        replacement_activity_id: *id025
+        voided_at: *id041
+        notes: *id042
         metrics:
           $ref: '#/components/schemas/OtherMetrics'
-        created_at: *id032
+        created_at: *id034
       required:
       - id
       - client_id
@@ -6051,51 +7092,51 @@ components:
       - created_at
     ManualActivity:
       oneOf:
-      - &id054
-        $ref: '#/components/schemas/RunningActivity'
-      - &id055
-        $ref: '#/components/schemas/CyclingActivity'
       - &id056
-        $ref: '#/components/schemas/SwimmingActivity'
+        $ref: '#/components/schemas/RunningActivity'
       - &id057
-        $ref: '#/components/schemas/TennisActivity'
+        $ref: '#/components/schemas/CyclingActivity'
       - &id058
-        $ref: '#/components/schemas/FootballActivity'
+        $ref: '#/components/schemas/SwimmingActivity'
       - &id059
+        $ref: '#/components/schemas/TennisActivity'
+      - &id060
+        $ref: '#/components/schemas/FootballActivity'
+      - &id061
         $ref: '#/components/schemas/OtherActivity'
     ExecutionActivity:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id:
           type: 'null'
-        execution_id: *id007
+        execution_id: *id008
         execution_client_id: *id010
-        legacy_workout_id: *id007
+        legacy_workout_id: *id008
         sport:
           const: strength
         source:
           const: EXECUTION
-        legacy_source: *id046
-        inclusion: *id047
-        precision: *id048
-        timestamp_basis: *id049
-        start_at: *id032
-        duration_seconds: *id050
-        title: *id051
-        state: *id052
-        correction_id: *id023
-        replaces_activity_id: *id023
-        replacement_activity_id: *id023
-        voided_at: *id039
-        notes: *id040
+        legacy_source: *id048
+        inclusion: *id049
+        precision: *id050
+        timestamp_basis: *id051
+        start_at: *id034
+        duration_seconds: *id052
+        title: *id053
+        state: *id054
+        correction_id: *id025
+        replaces_activity_id: *id025
+        replacement_activity_id: *id025
+        voided_at: *id041
+        notes: *id042
         metrics:
           type: object
           additionalProperties: false
           properties: {}
           required: []
-        created_at: *id032
+        created_at: *id034
       required:
       - id
       - client_id
@@ -6123,29 +7164,29 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id:
           type: 'null'
         execution_id:
           type: 'null'
         execution_client_id:
           type: 'null'
-        legacy_workout_id: *id007
-        sport: *id053
+        legacy_workout_id: *id008
+        sport: *id055
         source:
           const: LEGACY
-        legacy_source: *id046
-        inclusion: *id047
-        precision: *id048
-        timestamp_basis: *id049
-        start_at: *id032
-        duration_seconds: *id050
-        title: *id051
-        state: *id052
-        correction_id: *id023
-        replaces_activity_id: *id023
-        replacement_activity_id: *id023
-        voided_at: *id039
+        legacy_source: *id048
+        inclusion: *id049
+        precision: *id050
+        timestamp_basis: *id051
+        start_at: *id034
+        duration_seconds: *id052
+        title: *id053
+        state: *id054
+        correction_id: *id025
+        replaces_activity_id: *id025
+        replacement_activity_id: *id025
+        voided_at: *id041
         notes:
           type: string
           minLength: 0
@@ -6171,7 +7212,7 @@ components:
           additionalProperties: false
           properties: {}
           required: []
-        created_at: *id032
+        created_at: *id034
       required:
       - id
       - client_id
@@ -6200,19 +7241,19 @@ components:
       - created_at
     ActivityDetail:
       oneOf:
-      - *id054
-      - *id055
       - *id056
       - *id057
       - *id058
       - *id059
+      - *id060
+      - *id061
       - $ref: '#/components/schemas/ExecutionActivity'
       - $ref: '#/components/schemas/LegacyActivity'
     LegacyNotesPage:
       type: object
       additionalProperties: false
       properties:
-        activity_id: *id007
+        activity_id: *id008
         offset:
           type: integer
           minimum: 0
@@ -6241,16 +7282,16 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id: *id010
         sport:
           const: strength
-        title: *id035
-        archived_at: *id039
-        latest_published_version_id: *id023
-        current_draft_version_id: *id023
-        current_draft_client_id: *id045
-        revision: *id021
+        title: *id037
+        archived_at: *id041
+        latest_published_version_id: *id025
+        current_draft_version_id: *id025
+        current_draft_client_id: *id047
+        revision: *id023
       required:
       - id
       - client_id
@@ -6265,8 +7306,8 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
-        title: *id035
+        client_id: *id009
+        title: *id037
         sport:
           const: strength
       required:
@@ -6277,7 +7318,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        archived: &id076
+        archived: &id081
           type: boolean
       required:
       - archived
@@ -6285,8 +7326,8 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
-        previous_version_id: *id023
+        client_id: *id009
+        previous_version_id: *id025
       required:
       - client_id
       - previous_version_id
@@ -6299,18 +7340,18 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
-        exercise_id: *id007
-        position: &id060
+        client_id: *id009
+        exercise_id: *id008
+        position: &id062
           type: integer
           minimum: 0
           maximum: 49
-        schema: &id061
+        schema: &id063
           const: weighted_reps.v1
         prescription:
           type: object
           additionalProperties: false
-          properties: &id062
+          properties: &id064
             sets:
               type: integer
               minimum: 1
@@ -6325,7 +7366,7 @@ components:
               maximum: 1000
             load_kg:
               anyOf:
-              - *id042
+              - *id044
               - type: 'null'
           required:
           - sets
@@ -6342,19 +7383,19 @@ components:
       additionalProperties: false
       properties:
         client_id: *id010
-        exercise_id: *id007
-        position: *id060
-        schema: *id061
+        exercise_id: *id008
+        position: *id062
+        schema: *id063
         prescription:
           type: object
           additionalProperties: false
-          properties: *id062
+          properties: *id064
           required:
           - sets
           - rest_s
           - reps
           - load_kg
-        id: *id007
+        id: *id008
         exercise_snapshot:
           $ref: '#/components/schemas/ExerciseSnapshotRef'
       required:
@@ -6369,18 +7410,18 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
-        exercise_id: *id007
-        position: &id063
+        client_id: *id009
+        exercise_id: *id008
+        position: &id065
           type: integer
           minimum: 0
           maximum: 49
-        schema: &id064
+        schema: &id066
           const: bodyweight_reps.v1
         prescription:
           type: object
           additionalProperties: false
-          properties: &id065
+          properties: &id067
             sets:
               type: integer
               minimum: 1
@@ -6408,18 +7449,18 @@ components:
       additionalProperties: false
       properties:
         client_id: *id010
-        exercise_id: *id007
-        position: *id063
-        schema: *id064
+        exercise_id: *id008
+        position: *id065
+        schema: *id066
         prescription:
           type: object
           additionalProperties: false
-          properties: *id065
+          properties: *id067
           required:
           - sets
           - rest_s
           - reps
-        id: *id007
+        id: *id008
         exercise_snapshot:
           $ref: '#/components/schemas/ExerciseSnapshotRef'
       required:
@@ -6434,18 +7475,18 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
-        exercise_id: *id007
-        position: &id066
+        client_id: *id009
+        exercise_id: *id008
+        position: &id068
           type: integer
           minimum: 0
           maximum: 49
-        schema: &id067
+        schema: &id069
           const: timed_hold.v1
         prescription:
           type: object
           additionalProperties: false
-          properties: &id068
+          properties: &id070
             sets:
               type: integer
               minimum: 1
@@ -6473,18 +7514,18 @@ components:
       additionalProperties: false
       properties:
         client_id: *id010
-        exercise_id: *id007
-        position: *id066
-        schema: *id067
+        exercise_id: *id008
+        position: *id068
+        schema: *id069
         prescription:
           type: object
           additionalProperties: false
-          properties: *id068
+          properties: *id070
           required:
           - sets
           - rest_s
           - hold_seconds
-        id: *id007
+        id: *id008
         exercise_snapshot:
           $ref: '#/components/schemas/ExerciseSnapshotRef'
       required:
@@ -6499,15 +7540,15 @@ components:
       type: object
       additionalProperties: false
       properties:
-        client_id: *id008
-        day_number: &id069
+        client_id: *id009
+        day_number: &id071
           type: integer
           minimum: 1
           maximum: 31
-        title: *id035
+        title: *id037
         preferred_weekdays:
           type: array
-          items: &id070
+          items: &id072
             type: integer
             minimum: 1
             maximum: 7
@@ -6534,11 +7575,11 @@ components:
       additionalProperties: false
       properties:
         client_id: *id010
-        day_number: *id069
-        title: *id035
+        day_number: *id071
+        title: *id037
         preferred_weekdays:
           type: array
-          items: *id070
+          items: *id072
           minItems: 0
           maxItems: 7
           uniqueItems: true
@@ -6551,7 +7592,7 @@ components:
             - $ref: '#/components/schemas/Prescription2'
           minItems: 0
           maxItems: 50
-        id: *id007
+        id: *id008
       required:
       - client_id
       - day_number
@@ -6563,8 +7604,8 @@ components:
       type: object
       additionalProperties: false
       properties:
-        title: *id035
-        catalog_revision: *id007
+        title: *id037
+        catalog_revision: *id008
         days:
           type: array
           items:
@@ -6579,23 +7620,23 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id: *id010
-        version: &id071
+        version: &id073
           type: integer
           minimum: 1
           maximum: 9007199254740991
-        base_version_id: *id023
-        state: &id072
+        base_version_id: *id025
+        state: &id074
           type: string
           enum:
           - DRAFT
           - PUBLISHED
           - ABANDONED
-        title: *id035
-        revision: *id021
-        published_at: *id039
-        abandoned_at: *id039
+        title: *id037
+        revision: *id023
+        published_at: *id041
+        abandoned_at: *id041
       required:
       - id
       - client_id
@@ -6610,17 +7651,17 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
+        id: *id008
         client_id: *id010
-        version: *id071
-        base_version_id: *id023
-        state: *id072
-        title: *id035
-        revision: *id021
-        published_at: *id039
-        abandoned_at: *id039
-        plan_id: *id007
-        catalog_revision: *id023
+        version: *id073
+        base_version_id: *id025
+        state: *id074
+        title: *id037
+        revision: *id023
+        published_at: *id041
+        abandoned_at: *id041
+        plan_id: *id008
+        catalog_revision: *id025
         days:
           type: array
           items:
@@ -6629,12 +7670,12 @@ components:
           maxItems: 31
         day_id_map:
           type: array
-          items: *id073
+          items: *id075
           minItems: 0
           maxItems: 31
         prescription_id_map:
           type: array
-          items: *id073
+          items: *id075
           minItems: 0
           maxItems: 500
       required:
@@ -6652,29 +7693,325 @@ components:
       - days
       - day_id_map
       - prescription_id_map
+    ScheduleCreate:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties:
+          client_id: *id009
+          plan_version_id: *id008
+          training_day_id: *id008
+          planned_date: *id021
+          timezone: *id022
+          local_time:
+            type: 'null'
+          planned_for:
+            type: 'null'
+        required:
+        - client_id
+        - plan_version_id
+        - training_day_id
+        - planned_date
+        - timezone
+        - local_time
+        - planned_for
+      - type: object
+        additionalProperties: false
+        properties:
+          client_id: *id009
+          plan_version_id: *id008
+          training_day_id: *id008
+          planned_date: *id021
+          timezone: *id022
+          local_time: &id076
+            $ref: '#/components/schemas/LocalTime'
+          planned_for: *id016
+        required:
+        - client_id
+        - plan_version_id
+        - training_day_id
+        - planned_date
+        - timezone
+        - local_time
+        - planned_for
+    SchedulePatch:
+      oneOf:
+      - oneOf:
+        - type: object
+          additionalProperties: false
+          properties:
+            planned_date: *id021
+            timezone: *id022
+            local_time:
+              type: 'null'
+            planned_for:
+              type: 'null'
+          required:
+          - planned_date
+          - timezone
+          - local_time
+          - planned_for
+        - type: object
+          additionalProperties: false
+          properties:
+            planned_date: *id021
+            timezone: *id022
+            local_time: *id076
+            planned_for: *id016
+          required:
+          - planned_date
+          - timezone
+          - local_time
+          - planned_for
+      - type: object
+        additionalProperties: false
+        properties:
+          status:
+            const: SKIPPED
+        required:
+        - status
+    Schedule:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id008
+        client_id: *id010
+        plan_version_id: *id008
+        training_day_id: *id008
+        plan_title: *id037
+        day_title: *id037
+        planned_date: *id021
+        timezone: *id022
+        local_time: &id077
+          anyOf:
+          - *id076
+          - type: 'null'
+        planned_for: *id041
+        status: &id078
+          type: string
+          enum:
+          - PLANNED
+          - SKIPPED
+          - COMPLETED
+        execution_id: *id025
+        actual_start_at: *id041
+        revision: *id023
+      required:
+      - id
+      - client_id
+      - plan_version_id
+      - training_day_id
+      - plan_title
+      - day_title
+      - planned_date
+      - timezone
+      - local_time
+      - planned_for
+      - status
+      - execution_id
+      - actual_start_at
+      - revision
+    ScheduleListItem:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id008
+        client_id: *id010
+        plan_version_id: *id008
+        training_day_id: *id008
+        plan_title: *id037
+        day_title: *id037
+        planned_date: *id021
+        timezone: *id022
+        local_time: *id077
+        planned_for: *id041
+        status: *id078
+        execution_id: *id025
+        actual_start_at: *id041
+        revision: *id023
+        view_date: *id021
+        effective_status:
+          type: string
+          enum:
+          - PLANNED
+          - MISSED
+          - SKIPPED
+          - COMPLETED
+      required:
+      - id
+      - client_id
+      - plan_version_id
+      - training_day_id
+      - plan_title
+      - day_title
+      - planned_date
+      - timezone
+      - local_time
+      - planned_for
+      - status
+      - execution_id
+      - actual_start_at
+      - revision
+      - view_date
+      - effective_status
     Preferences:
       type: object
       additionalProperties: false
       properties:
-        actor_id: *id007
-        reporting_timezone: *id074
+        actor_id: *id008
+        reporting_timezone: *id022
         data_generation: *id010
-        revision: *id021
+        revision: *id023
       required:
       - actor_id
       - reporting_timezone
       - data_generation
       - revision
+    PreferencesPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        reporting_timezone: *id022
+      required:
+      - reporting_timezone
+    Statistics:
+      type: object
+      additionalProperties: false
+      properties:
+        as_of: *id034
+        timezone: *id022
+        start: *id021
+        end: *id021
+        week_start: *id021
+        week_end: *id021
+        weekly_count:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        weekly_duration_seconds:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        weekly_active_days:
+          type: integer
+          minimum: 0
+          maximum: 7
+        weekly_streak:
+          type: integer
+          minimum: 0
+          maximum: 52
+        weekly_target:
+          type: integer
+          minimum: 1
+          maximum: 14
+        weekly_goal_percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        range_count:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        range_duration_seconds:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        range_active_days:
+          type: integer
+          minimum: 0
+          maximum: 366
+        sport:
+          anyOf:
+          - type: string
+            enum:
+            - strength
+            - running
+            - cycling
+            - swimming
+            - tennis
+            - football
+            - other
+          - type: 'null'
+        legacy_inclusion_policy:
+          const: EXERCISE_ONLY_V1_CANDIDATE
+        legacy_counts:
+          type: object
+          additionalProperties: false
+          properties:
+            EXERCISE: &id079
+              type: object
+              propertyNames:
+                type: string
+                minLength: 1
+                maxLength: 30
+              additionalProperties:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+              maxProperties: 32
+            ATTENDANCE_ONLY: *id079
+            UNCLASSIFIED: *id079
+          required:
+          - EXERCISE
+          - ATTENDANCE_ONLY
+          - UNCLASSIFIED
+        time_basis:
+          const: ELAPSED_START_DAY
+        streak_policy:
+          const: CURRENT_TARGET_MAX_52_WEEKS
+        buckets:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              date: *id021
+              count:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+              duration_seconds:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+            required:
+            - date
+            - count
+            - duration_seconds
+          minItems: 1
+          maxItems: 366
+      required:
+      - as_of
+      - timezone
+      - start
+      - end
+      - week_start
+      - week_end
+      - weekly_count
+      - weekly_duration_seconds
+      - weekly_active_days
+      - weekly_streak
+      - weekly_target
+      - weekly_goal_percent
+      - range_count
+      - range_duration_seconds
+      - range_active_days
+      - sport
+      - legacy_inclusion_policy
+      - legacy_counts
+      - time_basis
+      - streak_policy
+      - buckets
     Sport:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
-        slug: *id075
-        name: *id035
-        active: *id076
-        archived_at: *id039
-        parent_id: *id023
+        id: *id008
+        slug: *id080
+        name: *id037
+        active: *id081
+        archived_at: *id041
+        parent_id: *id025
       required:
       - id
       - slug
@@ -6686,11 +8023,11 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
-        slug: *id075
-        name: *id035
-        active: *id076
-        archived_at: *id039
+        id: *id008
+        slug: *id080
+        name: *id037
+        active: *id081
+        archived_at: *id041
       required:
       - id
       - slug
@@ -6701,15 +8038,15 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
-        slug: *id075
-        name: *id035
-        active: *id076
-        archived_at: *id039
-        parent_id: *id023
+        id: *id008
+        slug: *id080
+        name: *id037
+        active: *id081
+        archived_at: *id041
+        parent_id: *id025
         region_slug:
           anyOf:
-          - *id075
+          - *id080
           - type: 'null'
         anatomy_regions:
           type: array
@@ -6722,7 +8059,7 @@ components:
                 enum:
                 - front
                 - back
-              key: *id075
+              key: *id080
             required:
             - view
             - key
@@ -6742,31 +8079,31 @@ components:
       - type: object
         additionalProperties: false
         properties:
-          id: *id007
-          revision: *id007
-          kind: &id077
+          id: *id008
+          revision: *id008
+          kind: &id082
             type: string
             enum:
             - exercise_illustration
             - exercise_video
-          alt_text: &id078
+          alt_text: &id083
             type: string
             minLength: 1
             maxLength: 160
-          credit: &id079
+          credit: &id084
             type: string
             minLength: 0
             maxLength: 160
-          license_code: &id080
+          license_code: &id085
             type: string
             minLength: 1
             maxLength: 80
-          access: &id081
+          access: &id086
             type: string
             enum:
             - authenticated
             - public
-          position: &id082
+          position: &id087
             type: integer
             minimum: 0
             maximum: 7
@@ -6793,14 +8130,14 @@ components:
       - type: object
         additionalProperties: false
         properties:
-          id: *id007
-          revision: *id007
-          kind: *id077
-          alt_text: *id078
-          credit: *id079
-          license_code: *id080
-          access: *id081
-          position: *id082
+          id: *id008
+          revision: *id008
+          kind: *id082
+          alt_text: *id083
+          credit: *id084
+          license_code: *id085
+          access: *id086
+          position: *id087
           delivery:
             const: https
           bundle_key:
@@ -6827,12 +8164,12 @@ components:
       type: object
       additionalProperties: false
       properties:
-        id: *id007
-        slug: *id075
-        name: *id035
-        active: *id076
-        archived_at: *id039
-        sport: *id075
+        id: *id008
+        slug: *id080
+        name: *id037
+        active: *id081
+        archived_at: *id041
+        sport: *id080
         modality:
           type: string
           enum:
@@ -6855,8 +8192,8 @@ components:
             type: object
             additionalProperties: false
             properties:
-              id: *id007
-              primary: *id076
+              id: *id008
+              primary: *id081
             required:
             - id
             - primary
@@ -6864,7 +8201,7 @@ components:
           maxItems: 32
         equipment_ids:
           type: array
-          items: *id007
+          items: *id008
           minItems: 0
           maxItems: 20
           uniqueItems: true
@@ -6874,8 +8211,8 @@ components:
             $ref: '#/components/schemas/AssetRef'
           minItems: 0
           maxItems: 4
-        catalog_revision: *id007
-        exercise_revision_id: *id007
+        catalog_revision: *id008
+        exercise_revision_id: *id008
       required:
       - id
       - slug
@@ -6895,8 +8232,8 @@ components:
       type: object
       additionalProperties: false
       properties:
-        catalog_revision: *id007
-        as_of: *id032
+        catalog_revision: *id008
+        as_of: *id034
       required:
       - catalog_revision
       - as_of
@@ -6907,25 +8244,25 @@ components:
         properties:
           schema:
             const: weighted_reps.v1
-          as_of: *id032
-          exercise_id: *id007
+          as_of: *id034
+          exercise_id: *id008
           previous:
             anyOf:
             - type: object
               additionalProperties: false
               properties:
-                execution_id: *id007
+                execution_id: *id008
                 movement_id: *id010
-                started_at: *id032
-                ended_at: *id032
+                started_at: *id034
+                ended_at: *id034
                 sets:
                   type: array
                   items:
                     type: object
                     additionalProperties: false
                     properties:
-                      set_number: *id025
-                      metrics: *id083
+                      set_number: *id027
+                      metrics: *id088
                     required:
                     - set_number
                     - metrics
@@ -6938,7 +8275,7 @@ components:
               - ended_at
               - sets
             - type: 'null'
-          truncated: *id076
+          truncated: *id081
         required:
         - schema
         - as_of
@@ -6950,25 +8287,25 @@ components:
         properties:
           schema:
             const: bodyweight_reps.v1
-          as_of: *id032
-          exercise_id: *id007
+          as_of: *id034
+          exercise_id: *id008
           previous:
             anyOf:
             - type: object
               additionalProperties: false
               properties:
-                execution_id: *id007
+                execution_id: *id008
                 movement_id: *id010
-                started_at: *id032
-                ended_at: *id032
+                started_at: *id034
+                ended_at: *id034
                 sets:
                   type: array
                   items:
                     type: object
                     additionalProperties: false
                     properties:
-                      set_number: *id025
-                      metrics: *id030
+                      set_number: *id027
+                      metrics: *id032
                     required:
                     - set_number
                     - metrics
@@ -6981,7 +8318,7 @@ components:
               - ended_at
               - sets
             - type: 'null'
-          truncated: *id076
+          truncated: *id081
         required:
         - schema
         - as_of
@@ -6993,25 +8330,25 @@ components:
         properties:
           schema:
             const: timed_hold.v1
-          as_of: *id032
-          exercise_id: *id007
+          as_of: *id034
+          exercise_id: *id008
           previous:
             anyOf:
             - type: object
               additionalProperties: false
               properties:
-                execution_id: *id007
+                execution_id: *id008
                 movement_id: *id010
-                started_at: *id032
-                ended_at: *id032
+                started_at: *id034
+                ended_at: *id034
                 sets:
                   type: array
                   items:
                     type: object
                     additionalProperties: false
                     properties:
-                      set_number: *id025
-                      metrics: *id031
+                      set_number: *id027
+                      metrics: *id033
                     required:
                     - set_number
                     - metrics
@@ -7024,7 +8361,7 @@ components:
               - ended_at
               - sets
             - type: 'null'
-          truncated: *id076
+          truncated: *id081
         required:
         - schema
         - as_of
@@ -7107,6 +8444,29 @@ components:
       required:
       - items
       - next_cursor
+    SchedulePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleListItem'
+          minItems: 0
+          maxItems: 50
+        next_cursor:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 2048
+          - type: 'null'
+        as_of: *id034
+        timezone: *id022
+      required:
+      - items
+      - next_cursor
+      - as_of
+      - timezone
     SportPage:
       type: object
       additionalProperties: false
@@ -7123,8 +8483,8 @@ components:
             minLength: 1
             maxLength: 2048
           - type: 'null'
-        catalog_revision: *id007
-        as_of: *id032
+        catalog_revision: *id008
+        as_of: *id034
       required:
       - items
       - next_cursor
@@ -7146,8 +8506,8 @@ components:
             minLength: 1
             maxLength: 2048
           - type: 'null'
-        catalog_revision: *id007
-        as_of: *id032
+        catalog_revision: *id008
+        as_of: *id034
       required:
       - items
       - next_cursor
@@ -7169,8 +8529,8 @@ components:
             minLength: 1
             maxLength: 2048
           - type: 'null'
-        catalog_revision: *id007
-        as_of: *id032
+        catalog_revision: *id008
+        as_of: *id034
       required:
       - items
       - next_cursor
@@ -7192,8 +8552,8 @@ components:
             minLength: 1
             maxLength: 2048
           - type: 'null'
-        catalog_revision: *id007
-        as_of: *id032
+        catalog_revision: *id008
+        as_of: *id034
       required:
       - items
       - next_cursor

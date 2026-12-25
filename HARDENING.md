@@ -359,3 +359,42 @@ production reconciliation and ingress measurement remain release gates.
 | `bookings/services.py` | Completing attendance keeps its own records and does not create WorkoutLog rows. |
 
 Keep v1 reads authoritative while closing these paths. Before any legacy backfill, either pause writers in the isolated rehearsal or implement the transactional bridge for surviving production writers, including admin and demo behavior. Backfill by source PK with exact link and checksum reconciliation. Never infer fitness activity from attendance.
+
+## T4 statistics and personal scheduling (2026-12-25)
+
+Local implementation is on `dev/t4-statistics-scheduling` at the T3 closure
+baseline `859261c`. Both T3 commits are present and all 34 rc.2 package
+checksums matched. The v2 profile now exports 31 operations. T4 adds
+statistics, reporting-timezone PATCH, and schedule list, create, detail and
+PATCH. The existing workout upload can complete a scheduled occurrence.
+
+- Statistics uses one read-only repeatable-read PostgreSQL snapshot and
+  counts eligible canonical activity once. It uses actual local start dates,
+  keeps sport and selected range independent of the global ISO week and
+  streak, excludes future starts, and retains exact seconds and separate
+  legacy provenance counts. The existing v1 goal remains the source of the
+  target. Fitness migration 0005 blocks invalid historical targets for
+  reviewed repair. It leaves values intact.
+- A personal occurrence pins a published plan version and day. Database
+  constraints enforce retained UUID identity, one active occurrence per
+  version/day/date, and one effective execution per completed occurrence.
+  Schedule writes and workout completion reuse the account generation and
+  idempotency transaction. Completion records both the historical occurrence
+  link and the effective execution pointer. MISSED is computed in the
+  original timezone on list, with a stable detail ETag at midnight.
+- `T4_STATISTICS_ENABLED`, `T4_SCHEDULING_ENABLED` and
+  `T4_PREFERENCES_ENABLED` default off and inherit non-production gates.
+
+| Verification | Result |
+| --- | --- |
+| Disposable PostgreSQL regression | All 189 passed, including independent connections racing a skip against completion. |
+| SQLite regression | 167 passed and 22 PostgreSQL-only tests skipped. |
+| T4 HTTP cases | Response schemas and required headers checked for all six new operations. Covered account isolation, stale revisions and generation, same-key replay and expired-receipt recovery, reschedule and completion, duplicate occurrence rejection, signed pagination, DST gaps and folds, midnight MISSED and stable detail ETags, fall-back across midnight, goal/streak, future starts, and canonical counting versus legacy projections. |
+| Migration rehearsal | On disposable PostgreSQL at fitness 0004, a synthetic target of 15 blocked 0005 and was preserved. After an explicit fixture repair to 3, 0005 applied, rolled back to 0004 and reapplied with the historical log and target intact. Migration drift was clean. |
+| Contracts | Strict v1 generation and the local v2 export both matched tracked files byte for byte. All 31 local operations matched rc.2. Standalone openapi-spec-validator 0.9.0 accepted v1, the rc.2 document and the v2 profile. |
+
+For a populated environment, disable T4 flags for operational rollback so
+acknowledged schedules and execution links are preserved. Hosted CI and client
+Home, pending-outbox and refresh behavior remain integration checks. Production
+goal and canonical reconciliation review and ingress verification remain release
+gates. Correction-driven restore and replacement are T5 scope.

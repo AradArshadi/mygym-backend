@@ -25,6 +25,7 @@ class CompletedSource(models.Model):
 class WorkoutExecution(CompletedSource):
     plan_version = models.ForeignKey('training.PlanVersion', on_delete=models.PROTECT, null=True)
     training_day = models.ForeignKey('training.TrainingDay', on_delete=models.PROTECT, null=True)
+    scheduled_training = models.ForeignKey('fitness.ScheduledTraining', on_delete=models.RESTRICT, null=True)
     started_at = models.DateTimeField()
     ended_at = models.DateTimeField()
     elapsed_seconds = models.PositiveIntegerField()

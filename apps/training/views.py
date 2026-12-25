@@ -4,12 +4,14 @@ from dataclasses import dataclass
 from django.core import signing
 from django.db.models import Q
 
+from apps.accounts.models import AthletePreference
 from apps.api.v2 import ContractError, validate_query, invalid
+from apps.fitness.calendar import reporting_zone
 
 from . import services, validation
-from .models import PlanVersion
+from .models import MAX_REVISION, PlanVersion
 from .representations import plan_body, plan_tag, preference_tag, version_body, version_headers, version_summary
-from .transport import client_uuid
+from .transport import check_tag, client_uuid, conflict
 
 
 CURSOR_SALT = 'mygym.training.keyset.v2'
@@ -40,12 +42,37 @@ publish_version = Command('publish_version', services.publish_version, services.
 abandon_version = Command('abandon_version', services.abandon_version, services.get_version, _unchanged)
 
 
-def get_preferences(request, preference):
-    validate_query(request.GET, set())
+def preference_body(preference):
     return {
         'actor_id': str(preference.user_id), 'reporting_timezone': preference.reporting_timezone,
         'data_generation': str(preference.data_generation), 'revision': preference.revision,
     }, {'ETag': preference_tag(preference)}
+
+
+def get_preferences(request, preference):
+    validate_query(request.GET, set())
+    return preference_body(preference)
+
+
+def apply_preferences(owner, target, tag, body):
+    preference = AthletePreference.objects.get(user_id=owner)
+    check_tag(tag, preference_tag(preference))
+    zone = body['reporting_timezone']
+    if preference.reporting_timezone != zone:
+        if preference.revision >= MAX_REVISION:
+            raise conflict('invalid_state', 'Revision limit reached.')
+        preference.reporting_timezone = zone
+        preference.revision += 1
+        preference.save(update_fields=['reporting_timezone', 'revision', 'updated_at'])
+    return 200, *preference_body(preference)
+
+
+def normalize_preferences(body):
+    reporting_zone(body['reporting_timezone'])
+    return body
+
+
+patch_preferences = Command('patch_preferences', apply_preferences, _self, normalize_preferences)
 
 
 def get_plan(request, preference, id):

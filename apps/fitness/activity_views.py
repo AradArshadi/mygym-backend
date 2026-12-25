@@ -1,4 +1,3 @@
-import re
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -12,6 +11,7 @@ from apps.training.transport import client_uuid
 from apps.training.views import Command
 
 from . import activity_services as activity, workout_services as workout
+from .calendar import bounded_integer
 from .execution_models import ActivityRecord, ExerciseMovement, ExerciseResult, WorkoutExecution
 
 CURSOR_SALT = 'mygym.activity.keyset.v2'
@@ -23,12 +23,6 @@ def authorize_owner(owner):
 
 create_workout = Command('create_workout', workout.workout_write, authorize_owner, workout.normalize_workout, False)
 create_manual_activity = Command('create_manual_activity', activity.manual_write, authorize_owner, activity.normalize_manual, False)
-
-
-def bounded_integer(value, minimum, maximum):
-    if not re.fullmatch(r'[0-9]{1,16}', value) or not minimum <= int(value) <= maximum:
-        raise invalid(f'Expected an integer between {minimum} and {maximum}.')
-    return int(value)
 
 
 def history_bounds(query):

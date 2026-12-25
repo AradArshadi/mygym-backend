@@ -39,8 +39,8 @@ def export(source):
                 raise ValueError(f'Route mismatch: {path} {method} {operation_id}')
             paths.setdefault(path, {})[method] = operation
 
-    if sum(map(len, paths.values())) != 25:
-        raise ValueError('Expected six T1, eleven T2 and eight T3 operations.')
+    if sum(map(len, paths.values())) != 31:
+        raise ValueError('Expected six T1, eleven T2, eight T3 and six T4 operations.')
     discovered = set()
     pending = list(refs(paths))
     while pending:
@@ -57,7 +57,7 @@ def export(source):
     profile = {key: value for key, value in source.items() if key not in {'paths', 'components'}}
     profile['info'] = {
         **source['info'],
-        'title': 'myGym v2 — Local T1, T2 and T3 API',
+        'title': 'myGym v2 — Local T1 through T4 API',
         'description': 'Implemented operation subset of the JCC-001 0.1.0-rc.2 package. '
         'Routes require opt-in local settings. Payload and infrastructure limits remain provisional.',
     }

@@ -7,7 +7,7 @@ from uuid import uuid4
 import yaml
 from django.conf import settings
 from django.core.exceptions import RequestDataTooBig
-from django.db import OperationalError, transaction
+from django.db import OperationalError, connection, transaction
 from django.http import Http404, HttpResponse
 from django.views.decorators.common import no_append_slash
 from django.views.decorators.csrf import csrf_exempt
@@ -139,9 +139,12 @@ def _csrf(request):
         raise ContractError(403, 'csrf_failed', 'A valid CSRF cookie and header are required.')
 
 
-def account_read(actor_id):
-    # Serialize reads with the same actor's writes so a detail and its ETags agree.
-    preference = AthletePreference.objects.select_for_update().filter(user_id=actor_id).first()
+def account_read(actor_id, *, lock=True):
+    # Lock ordinary reads so details and their ETags agree with concurrent writes.
+    preferences = AthletePreference.objects.all()
+    if lock:
+        preferences = preferences.select_for_update()
+    preference = preferences.filter(user_id=actor_id).first()
     if preference is None or not User.objects.filter(pk=actor_id, is_active=True).exists():
         raise ContractError(401, 'authentication_required', 'Authentication required.')
     if preference.write_blocked:
@@ -149,7 +152,8 @@ def account_read(actor_id):
     return preference
 
 
-def endpoint(read=None, write=None, *, write_method=None, feature='T2_TRAINING_PLANS_ENABLED'):
+def endpoint(read=None, write=None, *, write_method=None, feature='T2_TRAINING_PLANS_ENABLED',
+             write_feature=None, snapshot=False):
     operations = {}
     if read:
         operations['get'] = read.__name__
@@ -162,16 +166,20 @@ def endpoint(read=None, write=None, *, write_method=None, feature='T2_TRAINING_P
         if not getattr(settings, feature):
             raise Http404
         request_id = str(uuid4())
+        can_write = write and (write_feature is None or getattr(settings, write_feature))
         try:
             if not request.user.is_authenticated:
                 raise ContractError(401, 'authentication_required', 'Authentication required.')
             if request.method == 'GET' and read:
                 with transaction.atomic():
+                    if snapshot and connection.vendor == 'postgresql':
+                        with connection.cursor() as cursor:
+                            cursor.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
                     set_command_lock_timeout()
-                    preference = account_read(request.user.pk)
+                    preference = account_read(request.user.pk, lock=not snapshot)
                     payload, headers = read(request, preference, **path)
                     response = HttpResponse(canonical_json(payload), content_type='application/json', headers=headers)
-            elif request.method == write_method and write:
+            elif request.method == write_method and can_write:
                 _csrf(request)
                 validate_query(request.GET, set())
                 key = client_uuid(request.headers.get('Idempotency-Key'))
@@ -198,11 +206,12 @@ def endpoint(read=None, write=None, *, write_method=None, feature='T2_TRAINING_P
             blocked = request.method != 'GET' and getattr(cause, 'sqlstate', None) == '55P03'
             code = 'command_in_progress' if blocked else 'temporarily_unavailable'
             response = error_response(ContractError(503, code, 'Try again after the current operation finishes.'), request_id)
-            response['Retry-After'] = '2'
         except ContractError as error:
             response = error_response(error, request_id)
             if error.status == 405:
-                response['Allow'] = ', '.join(method.upper() for method in operations)
+                response['Allow'] = ', '.join(method.upper() for method in operations if method == 'get' or can_write)
+        if response.status_code == 503:
+            response['Retry-After'] = '2'
         response['Cache-Control'] = 'private, no-store'
         response['X-Request-ID'] = request_id
         return response

@@ -8,6 +8,9 @@ from .execution_models import (  # noqa: F401
 )
 
 
+from .schedule_models import ScheduledTraining  # noqa: F401
+
+
 class WorkoutGoal(models.Model):
     """A simple weekly consistency goal for a customer.
 
