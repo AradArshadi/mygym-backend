@@ -203,7 +203,7 @@ class ActivityMetric(models.Model):
 
 class LegacyActivityLink(models.Model):
     activity = models.OneToOneField(ActivityRecord, on_delete=models.CASCADE, related_name='legacy_link')
-    workout_log = models.OneToOneField('fitness.WorkoutLog', on_delete=models.PROTECT, related_name='activity_link')
+    workout_log = models.OneToOneField('fitness.WorkoutLog', on_delete=models.RESTRICT, related_name='activity_link')
     evidence_code = models.CharField(max_length=48)
     classified_at = models.DateTimeField(null=True)
     classified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')

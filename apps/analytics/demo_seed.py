@@ -359,7 +359,7 @@ def reset_realistic_demo_data():
     deleted = 0
     deleted += GymCheckIn.objects.filter(notes=DEMO_CHECKIN_NOTE).delete()[0]
     if WorkoutLog is not None:
-        deleted += WorkoutLog.objects.filter(user_id__in=demo_user_ids, notes=DEMO_WORKOUT_NOTE).delete()[0]
+        deleted += WorkoutLog.objects.filter(user_id__in=demo_user_ids, notes=DEMO_WORKOUT_NOTE, source=DEMO_WORKOUT_SOURCE).delete()[0]
     deleted += Favorite.objects.filter(user_id__in=demo_user_ids).delete()[0]
     deleted += GymSubscription.objects.filter(customer_id__in=demo_user_ids).delete()[0]
     deleted += Booking.objects.filter(customer_id__in=demo_user_ids, customer_note=DEMO_BOOKING_NOTE).delete()[0]

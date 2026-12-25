@@ -302,12 +302,47 @@ database name failed that guard. The corrected configuration passed the full sui
 The reconciliation command runs with writers paused against a disposable
 loopback PostgreSQL test database, returns a source checksum and restart
 checkpoint, and checks already-linked rows before continuing. Unknown provenance
-remains `UNCLASSIFIED`. Verified analytics demo fixtures are excluded by their
-combined owner namespace, source and fixture note. The PostgreSQL test exercises
-a small synthetic source set. Representative historical snapshot migration,
-full per-user and per-source reconciliation, shadow totals, and cutover with
-all surviving writers still need evidence. Hosted CI and actual ingress limits
-remain unverified. Keep canonical cutover gated pending those checks.
+remains `UNCLASSIFIED`. Verified demo workout rows are excluded by owner namespace,
+source and fixture note. Canonical cutover remains gated.
+
+### T3 local acceptance closure
+
+- Authenticated, CSRF-checked writes through both legacy REST mounts, the HTML
+  form and both v2 creates produced five source rows, five canonical events
+  and five links with exact owner and time. A 601-second manual event
+  projected to 10 legacy minutes.
+- Admin add, change, individual delete and bulk delete were blocked with dual
+  write enabled. Demo seed and reset created and removed exactly two demo
+  workout rows and preserved a manual row carrying the same note. Cleanup now
+  uses the same source marker as reconciliation. Direct deletion of a linked
+  workout was blocked. Whole-account deletion removed all five logs, their
+  activities and links. Fitness migration 0004 uses Django RESTRICT to permit
+  the coordinated cascade. Attendance completion and the diagnostic command
+  have no WorkoutLog write path. The recovery script produces isolated fixtures.
+- A PostgreSQL snapshot populated at fitness 0002 migrated to the current
+  schema with every original field intact. Six synthetic historical logs
+  covered three accounts, manual, session, imported and demo provenance,
+  a zero-minute row, long notes and timestamps at the autumn DST transition.
+  A subsequent bridged write brought the source set to seven rows. Reconciliation
+  with batch size two retained six unique links and excluded the verified demo
+  fixture. The first pass added three links. Full replay created zero and
+  preserved checkpoints, SHA-256 digests, source fields and canonical fields.
+
+| Synthetic account | Legacy rows / minutes | Canonical recorded rows / minutes | Eligible exercise | Attendance only | Unclassified |
+| --- | --- | --- | --- | --- | --- |
+| First | 3 / 90 | 3 / 90 | 1 / 45 | 1 / 15 | 1 / 30 |
+| Second | 3 / 32 | 3 / 32 | 1 / 12 | 0 / 0 | 2 / 20 |
+| Demo | 1 / 35 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+All eight operation definitions matched JCC-001 rc.2 at their exact methods
+and paths. HTTP tests covered create, list and detail for workout executions
+and activities, previous performance, and legacy notes, checking response
+schemas and required headers. All 11 focused PostgreSQL tests passed, followed
+by all 182 tests in the full PostgreSQL regression. The two writer tests also
+passed on SQLite, and migration drift was clean.
+
+Local acceptance is complete and T4 development can begin. Hosted CI,
+production reconciliation and ingress measurement remain release gates.
 
 
 ### Legacy fitness paths to reconcile before cutover
@@ -316,9 +351,9 @@ remain unverified. Keep canonical cutover gated pending those checks.
 | --- | --- |
 | `api/views.py`, `api/serializers.py`, both REST URL mounts | User-scoped list and create. The serializer assigns MANUAL. |
 | `fitness/views.py` and `fitness/forms.py` | HTML manual write, recent workouts and history. |
-| `fitness/admin.py` | Registered model supports Django admin add, change, delete and bulk deletion. |
+| `fitness/admin.py` | The dual-write flag blocks add, change, delete and bulk deletion. |
 | `analytics/demo_seed.py` and reachable demo tools | Creates and deletes demo workout rows by fixture provenance. |
-| `WorkoutLog.user` | Account deletion can cascade to logged workouts. |
+| `WorkoutLog.user` | Whole-account deletion cascades to logs, canonical events and links. |
 | `fitness/services.py`, `api/customer_views.py`, compatibility `api/react_views.py` | Workout and minute aggregates, calendar, goal/streak inputs and profile data. |
 | `fitness/management/commands/debug_workout_activity.py` and recovery scripts | Diagnostic reads and isolated synthetic fixture writes. |
 | `bookings/services.py` | Completing attendance keeps its own records and does not create WorkoutLog rows. |
